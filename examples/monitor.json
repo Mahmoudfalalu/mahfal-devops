@@ -1,0 +1,14 @@
+{
+  "checks": [
+    {
+      "name": "Example website",
+      "url": "https://example.com",
+      "timeout": 8
+    },
+    {
+      "name": "Example API health endpoint",
+      "url": "https://api.example.com/health",
+      "timeout": 5
+    }
+  ]
+}
