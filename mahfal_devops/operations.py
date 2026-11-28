@@ -5,6 +5,7 @@ import json
 import os
 import platform
 import shutil
+import subprocess
 import tarfile
 import time
 import urllib.error
@@ -151,4 +152,39 @@ def verify_backup(archive_path: str | os.PathLike[str], require_checksum: bool =
         "valid": True,
         "files_checked": files_checked,
         "checksum": checksum_status,
+    }
+
+
+
+def docker_report() -> dict[str, object]:
+    """Return read-only Docker CLI and container information."""
+    try:
+        version = subprocess.run(
+            ["docker", "version", "--format", "{{.Client.Version}}"],
+            check=True, capture_output=True, text=True, timeout=10,
+        ).stdout.strip()
+        listing = subprocess.run(
+            ["docker", "ps", "--all", "--format", "{{.Names}}|{{.Status}}|{{.Image}}"],
+            check=True, capture_output=True, text=True, timeout=15,
+        ).stdout
+    except FileNotFoundError as exc:
+        raise ValueError("Docker CLI was not found. Install Docker or add 'docker' to PATH.") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise ValueError("Docker command timed out. Check whether the Docker service is responding.") from exc
+    except subprocess.CalledProcessError as exc:
+        detail = (exc.stderr or exc.stdout or "Docker command failed").strip()
+        raise ValueError(f"Docker is unavailable or access was denied: {detail}") from exc
+
+    containers = []
+    for line in listing.splitlines():
+        parts = line.split("|", 2)
+        if len(parts) == 3:
+            containers.append({"name": parts[0], "status": parts[1], "image": parts[2]})
+    running = sum(1 for item in containers if str(item["status"]).lower().startswith("up "))
+    return {
+        "Docker client version": version or "unknown",
+        "Total containers": len(containers),
+        "Running containers": running,
+        "Stopped containers": len(containers) - running,
+        "Containers": containers,
     }
