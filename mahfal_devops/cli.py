@@ -4,7 +4,7 @@ import argparse
 import json
 import sys
 
-from .operations import create_backup, dns_lookup, docker_report, health_check, run_monitor, security_audit, system_report, verify_backup
+from .operations import create_backup, disk_report, dns_lookup, docker_report, health_check, run_monitor, security_audit, system_report, verify_backup
 from .tls import tls_check
 
 
@@ -12,6 +12,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="mahfal", description="Lightweight, safe infrastructure tools.")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("system", help="Display a read-only system report")
+    disk = sub.add_parser("disk", help="Check filesystem capacity and usage thresholds")
+    disk.add_argument("--path", default="/", help="Existing directory on the filesystem to inspect")
+    disk.add_argument("--warning-percent", type=float, default=80.0)
+    disk.add_argument("--critical-percent", type=float, default=90.0)
     sub.add_parser("security", help="Run a read-only Linux security snapshot")
     sub.add_parser("docker", help="Display read-only Docker version and container diagnostics")
     dns = sub.add_parser("dns", help="Resolve a hostname to IPv4 and IPv6 addresses")
