@@ -340,3 +340,35 @@ def security_audit() -> dict[str, object]:
         "summary": counts,
         "findings": findings,
     }
+
+
+
+def disk_report(path: str | os.PathLike[str] = "/", warning_percent: float = 80.0, critical_percent: float = 90.0) -> dict[str, object]:
+    """Report filesystem capacity for a directory without modifying it."""
+    target = Path(path).expanduser()
+    if not target.exists() or not target.is_dir():
+        raise ValueError(f"Disk path must be an existing directory: {target}")
+    if not (0 < warning_percent < critical_percent <= 100):
+        raise ValueError("Thresholds must satisfy 0 < warning-percent < critical-percent <= 100")
+    try:
+        usage = shutil.disk_usage(target)
+    except OSError as exc:
+        raise ValueError(f"Cannot inspect disk usage for {target}: {exc}") from exc
+    used_percent = (usage.used / usage.total * 100) if usage.total else 0.0
+    if used_percent >= critical_percent:
+        status = "critical"
+    elif used_percent >= warning_percent:
+        status = "warning"
+    else:
+        status = "ok"
+    return {
+        "path": str(target.resolve()),
+        "total_bytes": usage.total,
+        "used_bytes": usage.used,
+        "free_bytes": usage.free,
+        "used_percent": round(used_percent, 2),
+        "warning_threshold_percent": warning_percent,
+        "critical_threshold_percent": critical_percent,
+        "status": status,
+        "healthy": status == "ok",
+    }
