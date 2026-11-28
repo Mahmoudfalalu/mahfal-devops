@@ -1,5 +1,5 @@
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import MagicMock, patch
 
 from mahfal_devops.tls import tls_check
 
@@ -8,14 +8,8 @@ class TLSCheckTests(unittest.TestCase):
     @patch("mahfal_devops.tls.socket.create_connection")
     @patch("mahfal_devops.tls.ssl.create_default_context")
     def test_tls_check_reports_certificate_details(self, create_context, create_connection):
-        raw_socket = Mock()
-        raw_socket.__enter__ = Mock(return_value=raw_socket)
-        raw_socket.__exit__ = Mock(return_value=False)
-        create_connection.return_value = raw_socket
-
-        tls_socket = Mock()
-        tls_socket.__enter__ = Mock(return_value=tls_socket)
-        tls_socket.__exit__ = Mock(return_value=False)
+        create_connection.return_value = MagicMock()
+        tls_socket = MagicMock()
         tls_socket.getpeercert.return_value = {
             "notAfter": "Dec 31 23:59:59 2030 GMT",
             "subject": ((("commonName", "example.com"),),),
@@ -30,7 +24,7 @@ class TLSCheckTests(unittest.TestCase):
         self.assertEqual(result["TLS version"], "TLSv1.3")
         self.assertEqual(result["subject"], "commonName=example.com")
         self.assertTrue(result["healthy"])
-        create_connection.assert_called_once()
+        create_connection.assert_called_once_with(("example.com", 443), timeout=5.0)
 
     def test_tls_check_rejects_url_instead_of_hostname(self):
         with self.assertRaisesRegex(ValueError, "hostname only"):
