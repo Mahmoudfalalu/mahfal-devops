@@ -1,12 +1,30 @@
 import json
 import tempfile
 import unittest
+from unittest.mock import patch, Mock
 from pathlib import Path
 
-from mahfal_devops.operations import create_backup, health_check, run_monitor, system_report, verify_backup
+from mahfal_devops.operations import create_backup, docker_report, health_check, run_monitor, system_report, verify_backup
 
 
 class OperationsTests(unittest.TestCase):
+    @patch("mahfal_devops.operations.subprocess.run")
+    def test_docker_report_summarizes_containers(self, run):
+        run.side_effect = [
+            Mock(stdout="27.0.3\\n"),
+            Mock(stdout="web|Up 2 hours|nginx:latest\\nworker|Exited (0) 1 hour ago|python:3\\n"),
+        ]
+        report = docker_report()
+        self.assertEqual(report["Docker client version"], "27.0.3")
+        self.assertEqual(report["Total containers"], 2)
+        self.assertEqual(report["Running containers"], 1)
+        self.assertEqual(report["Stopped containers"], 1)
+
+    @patch("mahfal_devops.operations.subprocess.run", side_effect=FileNotFoundError)
+    def test_docker_report_explains_missing_cli(self, run):
+        with self.assertRaisesRegex(ValueError, "Docker CLI was not found"):
+            docker_report()
+
     def test_system_report_has_basic_fields(self):
         report = system_report()
         self.assertIn("Operating system", report)
