@@ -4,11 +4,11 @@
 
 MAHFAL DevOps is an early-stage Python CLI for independent developers and small teams managing Linux servers and web applications. It aims to make routine operational checks simple, transparent, and safe.
 
-## Current status — v0.9.0
+## Current status — v0.10.0
 
 Implemented MVP features:
 
-- **Linux resource snapshot** — sample CPU utilization and report memory usage/availability and 1/5/15-minute load averages using Linux procfs. This is an on-demand snapshot, not continuous monitoring.
+- **Local web dashboard** — serve a responsive, dependency-free dashboard for read-only system, CPU/RAM, disk, and security snapshots. It binds to `127.0.0.1` by default and refreshes every five seconds.\n- **Linux resource snapshot** — sample CPU utilization and report memory usage/availability and 1/5/15-minute load averages using Linux procfs. This is an on-demand snapshot, not continuous monitoring.
 - **Disk capacity check** — report filesystem total, used, and free bytes plus configurable warning/critical usage thresholds. This is a point-in-time check of one existing directory.
 - **System report** — show OS, Python version, CPU count, memory (where available), disk usage, and uptime (where available).
 - **HTTP health check** — request one HTTP(S) URL and report status, response time, and basic errors.
@@ -172,7 +172,7 @@ Please read [CONTRIBUTING.md](CONTRIBUTING.md) before submitting changes and [SE
 - [ ] Docker Compose diagnostics and deeper resource metrics
 - [ ] Deployment helpers with explicit confirmation
 - [ ] Security baseline checks and hardening guidance
-- [ ] Optional web dashboard
+- [x] Optional local read-only web dashboard
 
 ## License
 
