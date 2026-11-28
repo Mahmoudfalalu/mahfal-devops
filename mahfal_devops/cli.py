@@ -5,13 +5,13 @@ import json
 import sys
 
 from .operations import create_backup, disk_report, resource_report, dns_lookup, docker_report, health_check, run_monitor, security_audit, system_report, verify_backup
-from .tls import tls_check
+from .tls import tls_check\nfrom .dashboard import run_dashboard
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="mahfal", description="Lightweight, safe infrastructure tools.")
     sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("system", help="Display a read-only system report")
+    sub.add_parser("system", help="Display a read-only system report")\n    dashboard = sub.add_parser("dashboard", help="Start the local read-only web dashboard")\n    dashboard.add_argument("--host", default="127.0.0.1", help="Bind address (default: localhost only)")\n    dashboard.add_argument("--port", type=int, default=8765, help="TCP port (default: 8765)")
     resources = sub.add_parser("resources", help="Show Linux CPU, memory, and load metrics")
     resources.add_argument("--interval", type=float, default=1.0, help="CPU sampling interval in seconds (0-10)")
     disk = sub.add_parser("disk", help="Check filesystem capacity and usage thresholds")
@@ -47,7 +47,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     try:
-        if args.command == "system":
+        if args.command == "dashboard":\n            run_dashboard(args.host, args.port)\n            return 0\n        elif args.command == "system":
             result = system_report()
         elif args.command == "resources":
             result = resource_report(args.interval)
