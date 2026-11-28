@@ -5,7 +5,7 @@ from mahfal_devops.cli import build_parser, main
 
 
 class CliDispatchTests(unittest.TestCase):
-    def test_resources_command_is_registered(self):
+    def test_dashboard_command_is_registered(self):\n        args = build_parser().parse_args(["dashboard", "--port", "9000"])\n        self.assertEqual(args.command, "dashboard")\n        self.assertEqual(args.host, "127.0.0.1")\n        self.assertEqual(args.port, 9000)\n\n    @patch("mahfal_devops.cli.run_dashboard")\n    def test_dashboard_command_dispatches(self, run_dashboard):\n        self.assertEqual(main(["dashboard", "--port", "9000"]), 0)\n        run_dashboard.assert_called_once_with("127.0.0.1", 9000)\n\n    def test_resources_command_is_registered(self):
         args = build_parser().parse_args(["resources", "--interval", "0.5"])
         self.assertEqual(args.command, "resources")
         self.assertEqual(args.interval, 0.5)
