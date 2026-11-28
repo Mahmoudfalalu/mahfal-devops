@@ -1,9 +1,10 @@
 """Command-line interface for MAHFAL DevOps."""
 
 import argparse
+import json
 import sys
 
-from .operations import create_backup, health_check, system_report
+from .operations import create_backup, health_check, run_monitor, system_report
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -13,6 +14,9 @@ def build_parser() -> argparse.ArgumentParser:
     health = sub.add_parser("health", help="Check an HTTP or HTTPS endpoint")
     health.add_argument("url")
     health.add_argument("--timeout", type=float, default=10.0)
+    monitor = sub.add_parser("monitor", help="Run a one-time set of checks from a JSON file")
+    monitor.add_argument("config", help="Path to a monitor JSON configuration")
+    monitor.add_argument("--json", action="store_true", dest="json_output", help="Print machine-readable JSON")
     backup = sub.add_parser("backup", help="Create a compressed directory archive")
     backup.add_argument("source")
     backup.add_argument("--output", default="./backups")
@@ -31,6 +35,15 @@ def main(argv: list[str] | None = None) -> int:
             for key, value in result.items():
                 print(f"{key}: {value}")
             return 0 if result["healthy"] else 1
+        elif args.command == "monitor":
+            results = run_monitor(args.config)
+            if args.json_output:
+                print(json.dumps(results, indent=2))
+            else:
+                for item in results:
+                    state = "UP" if item["healthy"] else "DOWN"
+                    print(f'{state:4} | {item["name"]} | HTTP {item["status"]} | {item["response_ms"]} ms')
+            return 0 if all(item["healthy"] for item in results) else 1
         elif args.command == "backup":
             archive, checksum = create_backup(args.source, args.output, args.checksum)
             print(f"Backup created: {archive}")
