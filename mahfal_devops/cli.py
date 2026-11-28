@@ -4,7 +4,7 @@ import argparse
 import json
 import sys
 
-from .operations import create_backup, health_check, run_monitor, system_report
+from .operations import create_backup, health_check, run_monitor, system_report, verify_backup
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -21,6 +21,9 @@ def build_parser() -> argparse.ArgumentParser:
     backup.add_argument("source")
     backup.add_argument("--output", default="./backups")
     backup.add_argument("--checksum", action="store_true")
+    verify = sub.add_parser("verify", help="Verify a backup archive without extracting it")
+    verify.add_argument("archive", help="Path to a .tar.gz backup archive")
+    verify.add_argument("--require-checksum", action="store_true", help="Fail if its .sha256 sidecar is missing")
     return parser
 
 
@@ -50,6 +53,8 @@ def main(argv: list[str] | None = None) -> int:
             if checksum:
                 print(f"SHA-256: {checksum}")
             return 0
+        elif args.command == "verify":
+            result = verify_backup(args.archive, require_checksum=args.require_checksum)
         else:
             parser.error("Unknown command")
             return 2
