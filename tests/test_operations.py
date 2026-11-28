@@ -11,8 +11,8 @@ class OperationsTests(unittest.TestCase):
     @patch("mahfal_devops.operations.subprocess.run")
     def test_docker_report_summarizes_containers(self, run):
         run.side_effect = [
-            Mock(stdout="27.0.3\\n"),
-            Mock(stdout="web|Up 2 hours|nginx:latest\\nworker|Exited (0) 1 hour ago|python:3\\n"),
+            Mock(stdout="27.0.3\n"),
+            Mock(stdout="web|Up 2 hours|nginx:latest\nworker|Exited (0) 1 hour ago|python:3\n"),
         ]
         report = docker_report()
         self.assertEqual(report["Docker client version"], "27.0.3")
