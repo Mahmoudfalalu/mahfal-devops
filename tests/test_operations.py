@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import patch, Mock
 from pathlib import Path
 
-from mahfal_devops.operations import create_backup, dns_lookup, docker_report, health_check, run_monitor, system_report, verify_backup
+from mahfal_devops.operations import create_backup, dns_lookup, docker_report, health_check, run_monitor, security_audit, system_report, verify_backup
 
 
 class OperationsTests(unittest.TestCase):
@@ -40,6 +40,20 @@ class OperationsTests(unittest.TestCase):
     def test_dns_lookup_rejects_url_input(self):
         with self.assertRaises(ValueError):
             dns_lookup("https://example.com")
+
+    @patch("mahfal_devops.operations.platform.system", return_value="Darwin")
+    def test_security_audit_marks_non_linux_checks_unavailable(self, system):
+        report = security_audit()
+        self.assertEqual(report["scope"], "Linux-only checks")
+        self.assertEqual(report["findings"][0]["status"], "unavailable")
+
+    @patch("mahfal_devops.operations.platform.system", return_value="Linux")
+    @patch("mahfal_devops.operations.shutil.which", return_value=None)
+    def test_security_audit_handles_missing_linux_tools(self, which, system):
+        report = security_audit()
+        self.assertIn("summary", report)
+        self.assertEqual(report["summary"]["unavailable"], 3)
+        self.assertEqual(len(report["findings"]), 3)
 
     def test_system_report_has_basic_fields(self):
         report = system_report()
