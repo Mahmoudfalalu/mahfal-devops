@@ -42,6 +42,12 @@ python -m pip install -e ".[dev]"
 
 ## Usage
 
+Run a read-only Linux security snapshot:
+
+```bash
+mahfal security
+```
+
 Show a system report:
 
 ```bash
@@ -113,6 +119,7 @@ You can also run it without installing:
 
 ```bash
 python -m mahfal_devops system
+python -m mahfal_devops security
 python -m mahfal_devops health https://example.com
 python -m mahfal_devops monitor examples/monitor.json --json
 python -m mahfal_devops backup ./my-app --output ./backups --checksum
