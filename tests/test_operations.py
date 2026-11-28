@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import patch, Mock
 from pathlib import Path
 
-from mahfal_devops.operations import create_backup, docker_report, health_check, run_monitor, system_report, verify_backup
+from mahfal_devops.operations import create_backup, dns_lookup, docker_report, health_check, run_monitor, system_report, verify_backup
 
 
 class OperationsTests(unittest.TestCase):
@@ -24,6 +24,22 @@ class OperationsTests(unittest.TestCase):
     def test_docker_report_explains_missing_cli(self, run):
         with self.assertRaisesRegex(ValueError, "Docker CLI was not found"):
             docker_report()
+
+
+    @patch("mahfal_devops.operations.socket.getaddrinfo")
+    def test_dns_lookup_returns_unique_addresses(self, lookup):
+        lookup.return_value = [
+            (2, 1, 6, "", ("192.0.2.10", 0)),
+            (2, 1, 6, "", ("192.0.2.10", 0)),
+            (10, 1, 6, "", ("2001:db8::10", 0, 0, 0)),
+        ]
+        result = dns_lookup("example.com")
+        self.assertEqual(result["address_count"], 2)
+        self.assertEqual(result["addresses"], ["192.0.2.10", "2001:db8::10"])
+
+    def test_dns_lookup_rejects_url_input(self):
+        with self.assertRaises(ValueError):
+            dns_lookup("https://example.com")
 
     def test_system_report_has_basic_fields(self):
         report = system_report()
