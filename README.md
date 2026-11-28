@@ -4,7 +4,7 @@
 
 MAHFAL DevOps is an early-stage Python CLI for independent developers and small teams managing Linux servers and web applications. It aims to make routine operational checks simple, transparent, and safe.
 
-## Current status — v0.4.0
+## Current status — v0.5.0
 
 Implemented MVP features:
 
@@ -12,11 +12,12 @@ Implemented MVP features:
 - **HTTP health check** — request one HTTP(S) URL and report status, response time, and basic errors.
 - **Multi-endpoint monitor** — run a one-time batch of HTTP checks from a JSON configuration; returns a non-zero exit code if any endpoint is unhealthy.
 - **JSON output** — emit monitor results as JSON for scripts and automation.
+- **TLS certificate inspection** — connect to an HTTPS host, verify its certificate using the system trust store, and report issuer, subject, TLS version, expiry, and remaining days. A configurable warning threshold determines the health result.
 - **Backup** — create a timestamped compressed archive of a directory, with an optional SHA-256 checksum file.
 - **Backup verification** — read and validate a `.tar.gz` archive without extracting it; verify its SHA-256 sidecar when present, or require one.
 - **Docker diagnostics** — read the Docker client version and container names, images, and states using read-only Docker CLI commands.
 
-Monitoring currently runs when you invoke the command; it does not run continuously in the background and does not send alerts. Docker diagnostics require the Docker CLI and permission to access the Docker daemon. The project does **not** automatically change firewall rules, harden servers, deploy applications, or restore backups.
+Monitoring currently runs when you invoke the command; it does not run continuously in the background and does not send alerts. TLS inspection requires outbound network access to the target host's TLS port (443 by default). Docker diagnostics require the Docker CLI and permission to access the Docker daemon. The project does **not** automatically change firewall rules, harden servers, deploy applications, or restore backups.
 
 ## Requirements
 
@@ -49,6 +50,14 @@ Check one website:
 
 ```bash
 mahfal health https://example.com
+```
+
+Inspect an HTTPS certificate:
+
+```bash
+mahfal tls example.com
+mahfal tls example.com --warning-days 14
+mahfal tls example.com --port 8443 --timeout 8
 ```
 
 Run several endpoint checks:
@@ -86,6 +95,12 @@ Create a compressed backup:
 mahfal backup ./my-app --output ./backups --checksum
 ```
 
+Verify a backup:
+
+```bash
+mahfal verify ./backups/my-app-YYYYMMDDTHHMMSSZ.tar.gz --require-checksum
+```
+
 You can also run it without installing:
 
 ```bash
@@ -98,8 +113,9 @@ python -m mahfal_devops verify ./backups/my-app-YYYYMMDDTHHMMSSZ.tar.gz --requir
 
 ## Safety and privacy
 
-- The system command only reads information; it does not modify system settings.
+- The system and Docker commands only read information; they do not modify system settings or containers.
 - Health and monitor commands make outbound HTTP(S) requests only to URLs in your command/configuration.
+- TLS inspection opens a TLS connection to the hostname and port you specify; it does not send application data or bypass certificate verification.
 - Monitor configuration is local JSON; results are printed locally and are not uploaded.
 - Backup archives are written only to the output directory you specify (default: `./backups`).
 - Backup does not delete or modify source files.
@@ -120,6 +136,7 @@ Please read [CONTRIBUTING.md](CONTRIBUTING.md) before submitting changes and [SE
 
 - [x] One-time multi-endpoint HTTP monitoring
 - [x] JSON output for monitoring results
+- [x] HTTPS TLS certificate expiry inspection
 - [ ] Recurring schedules and alert integrations
 - [x] Backup archive and checksum verification (verification does not extract files)
 - [ ] Safe restore workflow
