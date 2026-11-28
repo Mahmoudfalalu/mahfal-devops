@@ -5,6 +5,7 @@ import json
 import os
 import platform
 import shutil
+import socket
 import subprocess
 import tarfile
 import time
@@ -187,4 +188,24 @@ def docker_report() -> dict[str, object]:
         "Running containers": running,
         "Stopped containers": len(containers) - running,
         "Containers": containers,
+    }
+
+
+def dns_lookup(hostname: str) -> dict[str, object]:
+    """Resolve a hostname to unique IPv4 and IPv6 addresses."""
+    host = hostname.strip()
+    if not host or "://" in host or "/" in host or " " in host:
+        raise ValueError("Provide a hostname only, without a scheme, path, or spaces")
+    try:
+        records = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
+    except socket.gaierror as exc:
+        raise ValueError(f"DNS lookup failed for {host}: {exc}") from exc
+
+    addresses = sorted({record[4][0] for record in records})
+    if not addresses:
+        raise ValueError(f"No IP addresses were returned for {host}")
+    return {
+        "hostname": host,
+        "address_count": len(addresses),
+        "addresses": addresses,
     }
