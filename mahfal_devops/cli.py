@@ -4,7 +4,7 @@ import argparse
 import json
 import sys
 
-from .operations import create_backup, docker_report, health_check, run_monitor, system_report, verify_backup
+from .operations import create_backup, dns_lookup, docker_report, health_check, run_monitor, system_report, verify_backup
 from .tls import tls_check
 
 
@@ -13,6 +13,8 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("system", help="Display a read-only system report")
     sub.add_parser("docker", help="Display read-only Docker version and container diagnostics")
+    dns = sub.add_parser("dns", help="Resolve a hostname to IPv4 and IPv6 addresses")
+    dns.add_argument("hostname", help="Hostname only, e.g. example.com")
     health = sub.add_parser("health", help="Check an HTTP or HTTPS endpoint")
     health.add_argument("url")
     health.add_argument("--timeout", type=float, default=10.0)
@@ -42,6 +44,8 @@ def main(argv: list[str] | None = None) -> int:
             result = system_report()
         elif args.command == "docker":
             result = docker_report()
+        elif args.command == "dns":
+            result = dns_lookup(args.hostname)
         elif args.command == "health":
             result = health_check(args.url, timeout=args.timeout)
             for key, value in result.items():
