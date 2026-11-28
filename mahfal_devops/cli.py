@@ -1,0 +1,48 @@
+"""Command-line interface for MAHFAL DevOps."""
+
+import argparse
+import sys
+
+from .operations import create_backup, health_check, system_report
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="mahfal", description="Lightweight, safe infrastructure tools.")
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("system", help="Display a read-only system report")
+    health = sub.add_parser("health", help="Check an HTTP or HTTPS endpoint")
+    health.add_argument("url")
+    health.add_argument("--timeout", type=float, default=10.0)
+    backup = sub.add_parser("backup", help="Create a compressed directory archive")
+    backup.add_argument("source")
+    backup.add_argument("--output", default="./backups")
+    backup.add_argument("--checksum", action="store_true")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    try:
+        if args.command == "system":
+            result = system_report()
+        elif args.command == "health":
+            result = health_check(args.url, timeout=args.timeout)
+            for key, value in result.items():
+                print(f"{key}: {value}")
+            return 0 if result["healthy"] else 1
+        elif args.command == "backup":
+            archive, checksum = create_backup(args.source, args.output, args.checksum)
+            print(f"Backup created: {archive}")
+            if checksum:
+                print(f"SHA-256: {checksum}")
+            return 0
+        else:
+            parser.error("Unknown command")
+            return 2
+        for key, value in result.items():
+            print(f"{key}: {value}")
+        return 0
+    except (OSError, ValueError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 2
