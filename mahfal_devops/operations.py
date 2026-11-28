@@ -209,3 +209,134 @@ def dns_lookup(hostname: str) -> dict[str, object]:
         "address_count": len(addresses),
         "addresses": addresses,
     }
+
+
+
+def security_audit() -> dict[str, object]:
+    """Collect a read-only Linux security snapshot; this is not a full audit."""
+    findings: list[dict[str, str]] = []
+    if platform.system() != "Linux":
+        return {
+            "platform": platform.system(),
+            "scope": "Linux-only checks",
+            "findings": [{
+                "check": "Platform support",
+                "status": "unavailable",
+                "details": "SSH, firewall, and listening-socket checks are implemented for Linux.",
+                "recommendation": "Run this command on a Linux server for these checks.",
+            }],
+        }
+
+    if shutil.which("sshd"):
+        try:
+            result = subprocess.run(
+                ["sshd", "-T"], check=True, capture_output=True, text=True, timeout=10,
+            )
+            settings = {}
+            for line in result.stdout.splitlines():
+                parts = line.split(None, 1)
+                if len(parts) == 2 and parts[0] in {"permitrootlogin", "passwordauthentication", "pubkeyauthentication"}:
+                    settings[parts[0]] = parts[1].strip().lower()
+            for key, safe_value, label, recommendation in [
+                ("permitrootlogin", "no", "SSH root login", "Set PermitRootLogin no where operationally appropriate."),
+                ("passwordauthentication", "no", "SSH password authentication", "Consider key-based SSH authentication and disable passwords only after testing access."),
+            ]:
+                value = settings.get(key)
+                if value is None:
+                    status, details = "unavailable", "Effective setting was not returned by sshd -T."
+                elif value == safe_value:
+                    status, details = "pass", f"Effective value: {value}."
+                else:
+                    status, details = "warning", f"Effective value: {value}."
+                findings.append({"check": label, "status": status, "details": details, "recommendation": recommendation})
+            pubkey = settings.get("pubkeyauthentication")
+            findings.append({
+                "check": "SSH public-key authentication",
+                "status": "pass" if pubkey == "yes" else ("warning" if pubkey == "no" else "unavailable"),
+                "details": f"Effective value: {pubkey}." if pubkey else "Effective setting was not returned by sshd -T.",
+                "recommendation": "Keep a tested, secure authentication method enabled before changing SSH settings.",
+            })
+        except (OSError, subprocess.SubprocessError) as exc:
+            findings.append({
+                "check": "SSH effective configuration",
+                "status": "unavailable",
+                "details": f"Could not run sshd -T: {exc}",
+                "recommendation": "Check that OpenSSH server tools are installed and configuration is valid.",
+            })
+    else:
+        findings.append({
+            "check": "SSH effective configuration",
+            "status": "unavailable",
+            "details": "The sshd command was not found; this may not be an SSH server.",
+            "recommendation": "Run on the server hosting SSH to inspect its effective configuration.",
+        })
+
+    firewall_checked = False
+    if shutil.which("ufw"):
+        firewall_checked = True
+        try:
+            result = subprocess.run(["ufw", "status"], check=False, capture_output=True, text=True, timeout=10)
+            output = (result.stdout + result.stderr).strip()
+            active = output.lower().startswith("status: active")
+            inactive = output.lower().startswith("status: inactive")
+            status = "pass" if active else ("warning" if inactive else "unavailable")
+            findings.append({
+                "check": "UFW firewall",
+                "status": status,
+                "details": output.splitlines()[0] if output else "No status output.",
+                "recommendation": "Review firewall policy and allow only required inbound services; do not enable a firewall remotely without preserving SSH access.",
+            })
+        except (OSError, subprocess.SubprocessError) as exc:
+            findings.append({"check": "UFW firewall", "status": "unavailable", "details": str(exc), "recommendation": "Inspect the firewall using your distribution's supported tools."})
+    if not firewall_checked and shutil.which("firewall-cmd"):
+        try:
+            result = subprocess.run(["firewall-cmd", "--state"], check=False, capture_output=True, text=True, timeout=10)
+            active = result.returncode == 0 and result.stdout.strip().lower() == "running"
+            findings.append({
+                "check": "firewalld",
+                "status": "pass" if active else "warning",
+                "details": (result.stdout or result.stderr).strip() or "No status output.",
+                "recommendation": "Review firewall policy and allow only required inbound services.",
+            })
+            firewall_checked = True
+        except (OSError, subprocess.SubprocessError) as exc:
+            findings.append({"check": "firewalld", "status": "unavailable", "details": str(exc), "recommendation": "Inspect the firewall using your distribution's supported tools."})
+            firewall_checked = True
+    if not firewall_checked:
+        findings.append({
+            "check": "Host firewall",
+            "status": "unavailable",
+            "details": "Neither UFW nor firewalld command was found.",
+            "recommendation": "Identify the firewall in use and review its active rules.",
+        })
+
+    if shutil.which("ss"):
+        try:
+            result = subprocess.run(
+                ["ss", "-lntup"], check=True, capture_output=True, text=True, timeout=10,
+            )
+            lines = [line for line in result.stdout.splitlines() if line.strip()]
+            listeners = lines[1:] if lines else []
+            findings.append({
+                "check": "Listening TCP/UDP sockets",
+                "status": "info",
+                "details": f"{len(listeners)} listening socket entries reported. Review bind addresses and services; this output alone does not prove internet exposure.",
+                "recommendation": "Disable unnecessary services and restrict required services with firewall rules.",
+            })
+        except (OSError, subprocess.SubprocessError) as exc:
+            findings.append({"check": "Listening TCP/UDP sockets", "status": "unavailable", "details": str(exc), "recommendation": "Install iproute2 tools or inspect listening sockets manually."})
+    else:
+        findings.append({
+            "check": "Listening TCP/UDP sockets",
+            "status": "unavailable",
+            "details": "The ss command was not found.",
+            "recommendation": "Install the iproute2 package on Linux to inspect listening sockets.",
+        })
+
+    counts = {state: sum(1 for item in findings if item["status"] == state) for state in ("pass", "warning", "info", "unavailable")}
+    return {
+        "platform": platform.platform(),
+        "scope": "Read-only snapshot; not a complete security audit.",
+        "summary": counts,
+        "findings": findings,
+    }
