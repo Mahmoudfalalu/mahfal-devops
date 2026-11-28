@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from mahfal_devops.operations import create_backup, health_check, run_monitor, system_report
+from mahfal_devops.operations import create_backup, health_check, run_monitor, system_report, verify_backup
 
 
 class OperationsTests(unittest.TestCase):
@@ -48,6 +48,37 @@ class OperationsTests(unittest.TestCase):
             source.mkdir()
             with self.assertRaises(ValueError):
                 create_backup(source, source / "backups")
+
+    def test_verify_backup_checks_archive_and_checksum(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root / "project"
+            source.mkdir()
+            (source / "hello.txt").write_text("hello", encoding="utf-8")
+            archive, _ = create_backup(source, root / "backups", checksum=True)
+            result = verify_backup(archive, require_checksum=True)
+            self.assertTrue(result["valid"])
+            self.assertEqual(result["files_checked"], 1)
+            self.assertEqual(result["checksum"], "verified")
+
+    def test_verify_backup_rejects_missing_required_checksum(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root / "project"
+            source.mkdir()
+            archive, _ = create_backup(source, root / "backups")
+            with self.assertRaisesRegex(ValueError, "checksum file is required"):
+                verify_backup(archive, require_checksum=True)
+
+    def test_verify_backup_rejects_modified_checksum(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root / "project"
+            source.mkdir()
+            archive, _ = create_backup(source, root / "backups", checksum=True)
+            archive.with_suffix(".tar.gz.sha256").write_text("bad  archive.tar.gz\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "checksum mismatch"):
+                verify_backup(archive)
 
 
 if __name__ == "__main__":
