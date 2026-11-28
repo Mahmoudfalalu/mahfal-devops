@@ -4,7 +4,7 @@
 
 MAHFAL DevOps is an early-stage Python CLI for independent developers and small teams managing Linux servers and web applications. It aims to make routine operational checks simple, transparent, and safe.
 
-## Current status — v0.6.0
+## Current status — v0.7.0
 
 Implemented MVP features:
 
@@ -12,7 +12,7 @@ Implemented MVP features:
 - **HTTP health check** — request one HTTP(S) URL and report status, response time, and basic errors.
 - **Multi-endpoint monitor** — run a one-time batch of HTTP checks from a JSON configuration; returns a non-zero exit code if any endpoint is unhealthy.
 - **JSON output** — emit monitor results as JSON for scripts and automation.
-- **DNS lookup** — resolve a hostname and list unique IPv4/IPv6 addresses using the system resolver.
+- **Read-only Linux security snapshot** — inspect effective SSH settings, available firewall status, and listening socket entries when the relevant system tools are installed. This is a lightweight snapshot, not a full security audit or vulnerability scan.\n- **DNS lookup** — resolve a hostname and list unique IPv4/IPv6 addresses using the system resolver.
 - **TLS certificate inspection** — connect to an HTTPS host, verify its certificate using the system trust store, and report issuer, subject, TLS version, expiry, and remaining days. A configurable warning threshold determines the health result.
 - **Backup** — create a timestamped compressed archive of a directory, with an optional SHA-256 checksum file.
 - **Backup verification** — read and validate a `.tar.gz` archive without extracting it; verify its SHA-256 sidecar when present, or require one.
@@ -120,7 +120,7 @@ python -m mahfal_devops verify ./backups/my-app-YYYYMMDDTHHMMSSZ.tar.gz --requir
 
 ## Safety and privacy
 
-- The system and Docker commands only read information; they do not modify system settings or containers.
+- The system, security, and Docker commands only read information; the security snapshot invokes read-only inspection commands and does not change SSH, firewall, or service settings. they do not modify system settings or containers.
 - Health and monitor commands make outbound HTTP(S) requests only to URLs in your command/configuration.
 - DNS lookup uses the device or server system resolver and does not send application requests.
 - TLS inspection opens a TLS connection to the hostname and port you specify; it does not send application data or bypass certificate verification.
@@ -145,7 +145,7 @@ Please read [CONTRIBUTING.md](CONTRIBUTING.md) before submitting changes and [SE
 - [x] One-time multi-endpoint HTTP monitoring
 - [x] JSON output for monitoring results
 - [x] HTTPS TLS certificate expiry inspection
-- [x] DNS hostname lookup
+- [x] DNS hostname lookup\n- [x] Read-only Linux security snapshot
 - [ ] Recurring schedules and alert integrations
 - [x] Backup archive and checksum verification (verification does not extract files)
 - [ ] Safe restore workflow
