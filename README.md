@@ -8,7 +8,9 @@ MAHFAL DevOps is an early-stage Python CLI for independent developers and small 
 
 Implemented MVP features:
 
-- **Linux resource snapshot** — sample CPU utilization and report memory usage/availability and 1/5/15-minute load averages using Linux procfs. This is an on-demand snapshot, not continuous monitoring.\n- **Disk capacity check** — report filesystem total, used, and free bytes plus configurable warning/critical usage thresholds. This is a point-in-time check of one existing directory.\n- **System report** — show OS, Python version, CPU count, memory (where available), disk usage, and uptime (where available).
+- **Linux resource snapshot** — sample CPU utilization and report memory usage/availability and 1/5/15-minute load averages using Linux procfs. This is an on-demand snapshot, not continuous monitoring.
+- **Disk capacity check** — report filesystem total, used, and free bytes plus configurable warning/critical usage thresholds. This is a point-in-time check of one existing directory.
+- **System report** — show OS, Python version, CPU count, memory (where available), disk usage, and uptime (where available).
 - **HTTP health check** — request one HTTP(S) URL and report status, response time, and basic errors.
 - **Multi-endpoint monitor** — run a one-time batch of HTTP checks from a JSON configuration; returns a non-zero exit code if any endpoint is unhealthy.
 - **JSON output** — emit monitor results as JSON for scripts and automation.
@@ -52,6 +54,13 @@ Show a system report:
 
 ```bash
 mahfal system
+```
+
+Inspect CPU, memory, and load on Linux (CPU sampling takes one second by default):
+
+```bash
+mahfal resources
+mahfal resources --interval 2
 ```
 
 Check one website:
@@ -128,7 +137,7 @@ python -m mahfal_devops verify ./backups/my-app-YYYYMMDDTHHMMSSZ.tar.gz --requir
 
 ## Safety and privacy
 
-- The system, resources, disk, security, and Docker commands only read information; the security snapshot invokes read-only inspection commands and does not change SSH, firewall, or service settings. they do not modify system settings or containers.
+- The system, resources, disk, security, and Docker commands only read information; the security snapshot invokes read-only inspection commands and does not change SSH, firewall, or service settings; they do not modify system settings or containers.
 - Health and monitor commands make outbound HTTP(S) requests only to URLs in your command/configuration.
 - DNS lookup uses the device or server system resolver and does not send application requests.
 - TLS inspection opens a TLS connection to the hostname and port you specify; it does not send application data or bypass certificate verification.
@@ -155,7 +164,9 @@ Please read [CONTRIBUTING.md](CONTRIBUTING.md) before submitting changes and [SE
 - [x] HTTPS TLS certificate expiry inspection
 - [x] DNS hostname lookup
 - [x] Read-only Linux security snapshot
-- [x] Filesystem capacity thresholds\n- [x] Linux CPU, memory, and load snapshot\n- [ ] Recurring schedules and alert integrations
+- [x] Filesystem capacity thresholds
+- [x] Linux CPU, memory, and load snapshot
+- [ ] Recurring schedules and alert integrations
 - [x] Backup archive and checksum verification (verification does not extract files)
 - [ ] Safe restore workflow
 - [ ] Docker Compose diagnostics and deeper resource metrics
