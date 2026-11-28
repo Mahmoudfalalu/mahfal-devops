@@ -372,3 +372,73 @@ def disk_report(path: str | os.PathLike[str] = "/", warning_percent: float = 80.
         "status": status,
         "healthy": status == "ok",
     }
+
+
+
+def _parse_proc_meminfo(contents: str) -> dict[str, int]:
+    """Parse Linux /proc/meminfo values into bytes."""
+    values = {}
+    for line in contents.splitlines():
+        parts = line.split()
+        if len(parts) >= 2 and parts[1].isdigit():
+            values[parts[0].rstrip(":")] = int(parts[1]) * 1024
+    total = values.get("MemTotal")
+    available = values.get("MemAvailable")
+    if available is None:
+        available = sum(values.get(key, 0) for key in ("MemFree", "Buffers", "Cached"))
+    if total is None or total <= 0:
+        raise ValueError("MemTotal was not available in /proc/meminfo")
+    return {"total_bytes": total, "available_bytes": min(available, total)}
+
+
+def _cpu_usage_percent(before: list[int], after: list[int]) -> float:
+    """Calculate CPU busy percentage from two /proc/stat aggregate snapshots."""
+    if len(before) < 4 or len(after) < 4:
+        raise ValueError("Invalid CPU statistics")
+    delta = [max(0, end - start) for start, end in zip(before, after)]
+    total = sum(delta)
+    idle = delta[3] + (delta[4] if len(delta) > 4 else 0)
+    if total <= 0:
+        return 0.0
+    return round(max(0.0, min(100.0, (total - idle) / total * 100)), 2)
+
+
+def _read_proc_cpu_times() -> list[int]:
+    line = Path("/proc/stat").read_text(encoding="ascii").splitlines()[0]
+    parts = line.split()
+    if not parts or parts[0] != "cpu":
+        raise ValueError("Aggregate CPU statistics are unavailable")
+    return [int(value) for value in parts[1:]]
+
+
+def resource_report(interval: float = 1.0) -> dict[str, object]:
+    """Return a read-only Linux CPU, memory, and load snapshot."""
+    if not (0 < interval <= 10):
+        raise ValueError("CPU sampling interval must be greater than 0 and at most 10 seconds")
+    if platform.system() != "Linux":
+        raise ValueError("Resource monitoring currently supports Linux systems only")
+    try:
+        before = _read_proc_cpu_times()
+        time.sleep(interval)
+        after = _read_proc_cpu_times()
+        memory = _parse_proc_meminfo(Path("/proc/meminfo").read_text(encoding="ascii"))
+    except OSError as exc:
+        raise ValueError(f"Unable to read Linux resource statistics: {exc}") from exc
+    total = memory["total_bytes"]
+    available = memory["available_bytes"]
+    used = total - available
+    try:
+        loads = os.getloadavg()
+        load_average = [round(value, 2) for value in loads]
+    except (AttributeError, OSError):
+        load_average = None
+    return {
+        "CPU usage percent": _cpu_usage_percent(before, after),
+        "CPU sampling interval seconds": interval,
+        "Memory total MiB": round(total / (1024 ** 2), 2),
+        "Memory used MiB": round(used / (1024 ** 2), 2),
+        "Memory available MiB": round(available / (1024 ** 2), 2),
+        "Memory used percent": round(used / total * 100, 2),
+        "Load average (1, 5, 15 min)": load_average if load_average is not None else "unavailable",
+        "CPU cores": os.cpu_count() or "unknown",
+    }
