@@ -4,7 +4,7 @@
 
 MAHFAL DevOps is an early-stage Python CLI for independent developers and small teams managing Linux servers and web applications. It aims to make routine operational checks simple, transparent, and safe.
 
-## Current status — v0.3.0
+## Current status — v0.4.0
 
 Implemented MVP features:
 
@@ -12,9 +12,9 @@ Implemented MVP features:
 - **HTTP health check** — request one HTTP(S) URL and report status, response time, and basic errors.
 - **Multi-endpoint monitor** — run a one-time batch of HTTP checks from a JSON configuration; returns a non-zero exit code if any endpoint is unhealthy.
 - **JSON output** — emit monitor results as JSON for scripts and automation.
-- **Backup** — create a timestamped compressed archive of a directory, with an optional SHA-256 checksum file.\n- **Backup verification** — read and validate a `.tar.gz` archive without extracting it; verify its SHA-256 sidecar when present, or require one.
+- **Backup** — create a timestamped compressed archive of a directory, with an optional SHA-256 checksum file.\n- **Backup verification** — read and validate a `.tar.gz` archive without extracting it; verify its SHA-256 sidecar when present, or require one.\n- **Docker diagnostics** — read the Docker client version and container names, images, and states using read-only Docker CLI commands.
 
-Monitoring currently runs when you invoke the command; it does not run continuously in the background and does not send alerts. The project does **not** automatically change firewall rules, harden servers, deploy applications, or restore backups.
+Monitoring currently runs when you invoke the command; it does not run continuously in the background and does not send alerts. Docker diagnostics require the Docker CLI and permission to access the Docker daemon. The project does **not** automatically change firewall rules, harden servers, deploy applications, or restore backups.
 
 ## Requirements
 
@@ -72,7 +72,7 @@ Example configuration:
 }
 ```
 
-Create a compressed backup:
+Inspect Docker (read-only):\n\n```bash\nmahfal docker\n```\n\nCreate a compressed backup:
 
 ```bash
 mahfal backup ./my-app --output ./backups --checksum
@@ -113,7 +113,7 @@ Please read [CONTRIBUTING.md](CONTRIBUTING.md) before submitting changes and [SE
 - [x] JSON output for monitoring results
 - [ ] Recurring schedules and alert integrations
 - [x] Backup archive and checksum verification (verification does not extract files)\n- [ ] Safe restore workflow
-- [ ] Docker Compose diagnostics
+- [ ] Docker Compose diagnostics and deeper resource metrics
 - [ ] Deployment helpers with explicit confirmation
 - [ ] Security baseline checks and hardening guidance
 - [ ] Optional web dashboard
