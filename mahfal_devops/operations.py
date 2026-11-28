@@ -1,4 +1,4 @@
-"""Read-only diagnostics, HTTP checks, monitoring, and non-destructive backups."""
+"""Read-only diagnostics, HTTP checks, backup creation, and backup verification."""
 
 import hashlib
 import json
@@ -46,7 +46,7 @@ def health_check(url: str, timeout: float = 10.0) -> dict[str, object]:
         raise ValueError("URL must be a valid http:// or https:// address")
     if timeout <= 0:
         raise ValueError("Timeout must be greater than zero")
-    request = urllib.request.Request(url, headers={"User-Agent": "MAHFAL-DevOps/0.2.0"})
+    request = urllib.request.Request(url, headers={"User-Agent": "MAHFAL-DevOps/0.3.0"})
     started = time.monotonic()
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
@@ -67,7 +67,6 @@ def run_monitor(config_path: str | os.PathLike[str]) -> list[dict[str, object]]:
         raise ValueError(f"Cannot read monitor configuration: {exc}") from exc
     if not isinstance(config, dict) or not isinstance(config.get("checks"), list) or not config["checks"]:
         raise ValueError('Monitor config must be an object with a non-empty "checks" array')
-
     results = []
     for index, item in enumerate(config["checks"], start=1):
         if not isinstance(item, dict) or not isinstance(item.get("url"), str):
@@ -109,3 +108,47 @@ def create_backup(source: str | os.PathLike[str], output_dir: str | os.PathLike[
             f"{checksum_value}  {archive_path.name}\n", encoding="utf-8"
         )
     return archive_path, checksum_value
+
+
+def verify_backup(archive_path: str | os.PathLike[str], require_checksum: bool = False) -> dict[str, object]:
+    """Validate a gzip tar archive and, when present, its SHA-256 sidecar.
+
+    Files are read for integrity checking but are never extracted.
+    """
+    path = Path(archive_path).expanduser()
+    if not path.is_file():
+        raise ValueError(f"Backup archive does not exist: {path}")
+    checksum_path = path.with_suffix(path.suffix + ".sha256")
+    checksum_status = "not provided"
+    if checksum_path.is_file():
+        try:
+            expected = checksum_path.read_text(encoding="utf-8").split()[0].lower()
+        except (OSError, IndexError) as exc:
+            raise ValueError(f"Cannot read checksum file: {exc}") from exc
+        actual = _sha256(path)
+        if expected != actual:
+            raise ValueError("SHA-256 checksum mismatch")
+        checksum_status = "verified"
+    elif require_checksum:
+        raise ValueError("A SHA-256 checksum file is required but was not found")
+
+    files_checked = 0
+    try:
+        with tarfile.open(path, "r:gz") as archive:
+            for member in archive:
+                if member.isfile():
+                    stream = archive.extractfile(member)
+                    if stream is None:
+                        raise ValueError(f"Cannot read archive member: {member.name}")
+                    with stream:
+                        while stream.read(1024 * 1024):
+                            pass
+                    files_checked += 1
+    except (tarfile.TarError, OSError, EOFError) as exc:
+        raise ValueError(f"Backup archive is invalid or damaged: {exc}") from exc
+    return {
+        "archive": str(path),
+        "valid": True,
+        "files_checked": files_checked,
+        "checksum": checksum_status,
+    }
