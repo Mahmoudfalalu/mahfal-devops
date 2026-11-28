@@ -4,15 +4,17 @@
 
 MAHFAL DevOps is an early-stage Python CLI for independent developers and small teams managing Linux servers and web applications. It aims to make routine operational checks simple, transparent, and safe.
 
-## Current status
+## Current status — v0.2.0
 
-This repository contains the first working MVP:
+Implemented MVP features:
 
 - **System report** — show OS, Python version, CPU count, memory (where available), disk usage, and uptime (where available).
-- **HTTP health check** — request a URL and report status, response time, and basic errors.
+- **HTTP health check** — request one HTTP(S) URL and report status, response time, and basic errors.
+- **Multi-endpoint monitor** — run a one-time batch of HTTP checks from a JSON configuration; returns a non-zero exit code if any endpoint is unhealthy.
+- **JSON output** — emit monitor results as JSON for scripts and automation.
 - **Backup** — create a timestamped compressed archive of a directory, with an optional SHA-256 checksum file.
 
-The project does **not** automatically change firewall rules, harden servers, deploy applications, or restore backups yet. Those are possible future features, not current capabilities.
+Monitoring currently runs when you invoke the command; it does not run continuously in the background and does not send alerts. The project does **not** automatically change firewall rules, harden servers, deploy applications, or restore backups.
 
 ## Requirements
 
@@ -41,19 +43,36 @@ Show a system report:
 mahfal system
 ```
 
-Check a website:
+Check one website:
 
 ```bash
 mahfal health https://example.com
 ```
 
-Create a compressed backup:
+Run several endpoint checks:
 
 ```bash
-mahfal backup ./my-app --output ./backups
+mahfal monitor examples/monitor.json
 ```
 
-Write a SHA-256 checksum alongside the archive:
+Print machine-readable monitor results:
+
+```bash
+mahfal monitor examples/monitor.json --json
+```
+
+Example configuration:
+
+```json
+{
+  "checks": [
+    {"name": "Main website", "url": "https://example.com", "timeout": 8},
+    {"name": "Project API", "url": "https://api.example.com/health", "timeout": 5}
+  ]
+}
+```
+
+Create a compressed backup:
 
 ```bash
 mahfal backup ./my-app --output ./backups --checksum
@@ -64,13 +83,15 @@ You can also run it without installing:
 ```bash
 python -m mahfal_devops system
 python -m mahfal_devops health https://example.com
-python -m mahfal_devops backup ./my-app --output ./backups
+python -m mahfal_devops monitor examples/monitor.json --json
+python -m mahfal_devops backup ./my-app --output ./backups --checksum
 ```
 
 ## Safety and privacy
 
 - The system command only reads information; it does not modify system settings.
-- The health command makes one HTTP(S) request to the URL you provide.
+- Health and monitor commands make outbound HTTP(S) requests only to URLs in your command/configuration.
+- Monitor configuration is local JSON; results are printed locally and are not uploaded.
 - Backup archives are written only to the output directory you specify (default: `./backups`).
 - Backup does not delete or modify source files.
 - Do not include secrets, private keys, credentials, or personal data in backups unless you have an appropriate secure storage and retention plan.
@@ -88,12 +109,14 @@ Please read [CONTRIBUTING.md](CONTRIBUTING.md) before submitting changes and [SE
 
 ## Roadmap
 
-- [ ] Configurable monitoring checks and recurring schedules
-- [ ] Backup retention and verified restore workflow
+- [x] One-time multi-endpoint HTTP monitoring
+- [x] JSON output for monitoring results
+- [ ] Recurring schedules and alert integrations
+- [ ] Backup verification and safe restore workflow
 - [ ] Docker Compose diagnostics
 - [ ] Deployment helpers with explicit confirmation
 - [ ] Security baseline checks and hardening guidance
-- [ ] Structured JSON output and dashboard
+- [ ] Optional web dashboard
 
 ## License
 
