@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import patch, Mock
 from pathlib import Path
 
-from mahfal_devops.operations import create_backup, dns_lookup, docker_report, health_check, run_monitor, security_audit, system_report, verify_backup
+from mahfal_devops.operations import create_backup, disk_report, dns_lookup, docker_report, health_check, run_monitor, security_audit, system_report, verify_backup
 
 
 class OperationsTests(unittest.TestCase):
@@ -54,6 +54,18 @@ class OperationsTests(unittest.TestCase):
         self.assertIn("summary", report)
         self.assertEqual(report["summary"]["unavailable"], 3)
         self.assertEqual(len(report["findings"]), 3)
+
+    @patch("mahfal_devops.operations.shutil.disk_usage")
+    def test_disk_report_calculates_capacity_and_status(self, disk_usage):
+        disk_usage.return_value = type("Usage", (), {"total": 1000, "used": 850, "free": 150})()
+        result = disk_report("/", warning_percent=80, critical_percent=90)
+        self.assertEqual(result["used_percent"], 85.0)
+        self.assertEqual(result["status"], "warning")
+        self.assertFalse(result["healthy"])
+
+    def test_disk_report_rejects_invalid_thresholds(self):
+        with self.assertRaisesRegex(ValueError, "Thresholds"):
+            disk_report("/", warning_percent=90, critical_percent=80)
 
     def test_system_report_has_basic_fields(self):
         report = system_report()
