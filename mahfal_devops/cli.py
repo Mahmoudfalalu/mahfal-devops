@@ -4,13 +4,14 @@ import argparse
 import json
 import sys
 
-from .operations import create_backup, health_check, run_monitor, system_report, verify_backup
+from .operations import create_backup, docker_report, health_check, run_monitor, system_report, verify_backup
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="mahfal", description="Lightweight, safe infrastructure tools.")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("system", help="Display a read-only system report")
+    sub.add_parser("docker", help="Display read-only Docker version and container diagnostics")
     health = sub.add_parser("health", help="Check an HTTP or HTTPS endpoint")
     health.add_argument("url")
     health.add_argument("--timeout", type=float, default=10.0)
@@ -33,6 +34,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "system":
             result = system_report()
+        elif args.command == "docker":
+            result = docker_report()
         elif args.command == "health":
             result = health_check(args.url, timeout=args.timeout)
             for key, value in result.items():
