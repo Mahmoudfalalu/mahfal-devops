@@ -1,6 +1,7 @@
-"""Read-only diagnostics, HTTP checks, and non-destructive backups."""
+"""Read-only diagnostics, HTTP checks, monitoring, and non-destructive backups."""
 
 import hashlib
+import json
 import os
 import platform
 import shutil
@@ -45,7 +46,7 @@ def health_check(url: str, timeout: float = 10.0) -> dict[str, object]:
         raise ValueError("URL must be a valid http:// or https:// address")
     if timeout <= 0:
         raise ValueError("Timeout must be greater than zero")
-    request = urllib.request.Request(url, headers={"User-Agent": "MAHFAL-DevOps/0.1.0"})
+    request = urllib.request.Request(url, headers={"User-Agent": "MAHFAL-DevOps/0.2.0"})
     started = time.monotonic()
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
@@ -55,6 +56,30 @@ def health_check(url: str, timeout: float = 10.0) -> dict[str, object]:
         return {"url": url, "status": exc.code, "response_ms": round((time.monotonic()-started)*1000, 2), "healthy": False, "error": str(exc.reason)}
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
         return {"url": url, "status": "unreachable", "response_ms": round((time.monotonic()-started)*1000, 2), "healthy": False, "error": str(exc)}
+
+
+def run_monitor(config_path: str | os.PathLike[str]) -> list[dict[str, object]]:
+    """Run one HTTP check for each endpoint in a JSON configuration file."""
+    path = Path(config_path).expanduser()
+    try:
+        config = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValueError(f"Cannot read monitor configuration: {exc}") from exc
+    if not isinstance(config, dict) or not isinstance(config.get("checks"), list) or not config["checks"]:
+        raise ValueError('Monitor config must be an object with a non-empty "checks" array')
+
+    results = []
+    for index, item in enumerate(config["checks"], start=1):
+        if not isinstance(item, dict) or not isinstance(item.get("url"), str):
+            raise ValueError(f"Check {index} must be an object containing a URL")
+        name = item.get("name") or item["url"]
+        timeout = item.get("timeout", 10)
+        if not isinstance(timeout, (int, float)) or isinstance(timeout, bool) or timeout <= 0:
+            raise ValueError(f"Check {index} has an invalid timeout")
+        result = health_check(item["url"], timeout=float(timeout))
+        result["name"] = str(name)
+        results.append(result)
+    return results
 
 
 def _sha256(path: Path) -> str:
