@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import patch, Mock
 from pathlib import Path
 
-from mahfal_devops.operations import create_backup, disk_report, dns_lookup, docker_report, health_check, run_monitor, security_audit, system_report, verify_backup
+from mahfal_devops.operations import create_backup, disk_report, _cpu_usage_percent, _parse_proc_meminfo, dns_lookup, docker_report, health_check, run_monitor, security_audit, system_report, verify_backup
 
 
 class OperationsTests(unittest.TestCase):
@@ -54,6 +54,13 @@ class OperationsTests(unittest.TestCase):
         self.assertIn("summary", report)
         self.assertEqual(report["summary"]["unavailable"], 3)
         self.assertEqual(len(report["findings"]), 3)
+
+    def test_parse_proc_meminfo_uses_memavailable(self):
+        parsed = _parse_proc_meminfo("MemTotal: 1000 kB\\nMemAvailable: 250 kB\\n")
+        self.assertEqual(parsed, {"total_bytes": 1024000, "available_bytes": 256000})
+
+    def test_cpu_usage_percent_from_snapshots(self):
+        self.assertEqual(_cpu_usage_percent([100, 0, 50, 850, 0], [150, 0, 100, 900, 0]), 50.0)
 
     @patch("mahfal_devops.operations.shutil.disk_usage")
     def test_disk_report_calculates_capacity_and_status(self, disk_usage):
