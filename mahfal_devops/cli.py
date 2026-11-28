@@ -49,6 +49,17 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "system":
             result = system_report()
+        elif args.command == "resources":
+            result = resource_report(args.interval)
+        elif args.command == "disk":
+            result = disk_report(
+                args.path,
+                warning_percent=args.warning_percent,
+                critical_percent=args.critical_percent,
+            )
+            for key, value in result.items():
+                print(f"{key}: {value}")
+            return 0 if result["healthy"] else 1
         elif args.command == "security":
             result = security_audit()
         elif args.command == "docker":
