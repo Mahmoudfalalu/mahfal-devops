@@ -5,6 +5,7 @@ import json
 import sys
 
 from .operations import create_backup, docker_report, health_check, run_monitor, system_report, verify_backup
+from .tls import tls_check
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -15,6 +16,11 @@ def build_parser() -> argparse.ArgumentParser:
     health = sub.add_parser("health", help="Check an HTTP or HTTPS endpoint")
     health.add_argument("url")
     health.add_argument("--timeout", type=float, default=10.0)
+    tls = sub.add_parser("tls", help="Inspect an HTTPS server's TLS certificate expiry")
+    tls.add_argument("hostname", help="Hostname only, e.g. example.com")
+    tls.add_argument("--port", type=int, default=443)
+    tls.add_argument("--timeout", type=float, default=5.0)
+    tls.add_argument("--warning-days", type=int, default=30, help="Mark certificates below this remaining lifetime as unhealthy")
     monitor = sub.add_parser("monitor", help="Run a one-time set of checks from a JSON file")
     monitor.add_argument("config", help="Path to a monitor JSON configuration")
     monitor.add_argument("--json", action="store_true", dest="json_output", help="Print machine-readable JSON")
@@ -38,6 +44,11 @@ def main(argv: list[str] | None = None) -> int:
             result = docker_report()
         elif args.command == "health":
             result = health_check(args.url, timeout=args.timeout)
+            for key, value in result.items():
+                print(f"{key}: {value}")
+            return 0 if result["healthy"] else 1
+        elif args.command == "tls":
+            result = tls_check(args.hostname, port=args.port, timeout=args.timeout, warning_days=args.warning_days)
             for key, value in result.items():
                 print(f"{key}: {value}")
             return 0 if result["healthy"] else 1
