@@ -79,3 +79,25 @@ class CliDispatchTests(unittest.TestCase):
         inspect_project.assert_called_once_with("./app")
 if __name__ == "__main__":
     unittest.main()
+
+
+
+class SshCliTests(unittest.TestCase):
+    def test_ssh_check_command_is_registered(self):
+        args = build_parser().parse_args([
+            "ssh-check", "example.com", "--user", "ubuntu",
+            "--port", "2222", "--identity", "~/.ssh/id_ed25519",
+        ])
+        self.assertEqual(args.command, "ssh-check")
+        self.assertEqual(args.host, "example.com")
+        self.assertEqual(args.user, "ubuntu")
+        self.assertEqual(args.port, 2222)
+
+    @patch("mahfal_devops.cli.ssh_check", return_value={"connected": True})
+    def test_ssh_check_command_dispatches(self, check):
+        self.assertEqual(main([
+            "ssh-check", "example.com", "--user", "ubuntu", "--timeout", "5",
+        ]), 0)
+        check.assert_called_once_with(
+            "example.com", "ubuntu", port=22, identity_file=None, timeout=5,
+        )
