@@ -512,3 +512,46 @@ def compose_report() -> dict[str, object]:
         "project_count": len(projects),
         "projects": projects,
     }
+
+
+
+def docker_stats_report() -> dict[str, object]:
+    """Return a one-time, read-only snapshot of running Docker container metrics."""
+    command = ["docker", "stats", "--no-stream", "--format", "{{json .}}"]
+    try:
+        result = subprocess.run(
+            command, check=True, capture_output=True, text=True, timeout=25,
+        )
+    except FileNotFoundError as exc:
+        raise ValueError("Docker CLI was not found. Install Docker and add 'docker' to PATH.") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise ValueError("Docker stats timed out. Check whether the Docker daemon is responding.") from exc
+    except subprocess.CalledProcessError as exc:
+        detail = (exc.stderr or exc.stdout or "Docker stats command failed").strip()
+        raise ValueError(f"Could not read Docker container statistics: {detail}") from exc
+
+    containers = []
+    for line in result.stdout.splitlines():
+        if not line.strip():
+            continue
+        try:
+            item = json.loads(line)
+        except json.JSONDecodeError as exc:
+            raise ValueError("Docker stats returned malformed JSON output.") from exc
+        if not isinstance(item, dict):
+            raise ValueError("Docker stats returned an unexpected data structure.")
+        containers.append({
+            "name": item.get("Name", "unknown"),
+            "cpu_percent": item.get("CPUPerc", "unavailable"),
+            "memory_usage": item.get("MemUsage", "unavailable"),
+            "memory_percent": item.get("MemPerc", "unavailable"),
+            "network_io": item.get("NetIO", "unavailable"),
+            "block_io": item.get("BlockIO", "unavailable"),
+            "pids": item.get("PIDs", "unavailable"),
+        })
+    return {
+        "source": "Docker stats",
+        "snapshot": "one-time; running containers only",
+        "container_count": len(containers),
+        "containers": containers,
+    }
