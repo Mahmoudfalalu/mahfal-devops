@@ -221,6 +221,33 @@ class OperationsTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "malformed JSON"):
             docker_stats_report()
 
+    def test_deployment_preflight_detects_python_and_docker(self):
+        from mahfal_devops.operations import deployment_preflight
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "Dockerfile").write_text("FROM python:3.12", encoding="utf-8")
+            (root / "requirements.txt").write_text("flask", encoding="utf-8")
+            (root / ".env.example").write_text("API_KEY=replace-me", encoding="utf-8")
+            (root / ".gitignore").write_text(".env\\n", encoding="utf-8")
+            report = deployment_preflight(root)
+            self.assertIn("Python", report["detected_stacks"])
+            self.assertIn("Docker / Docker Compose", report["detected_stacks"])
+            self.assertEqual(report["summary"]["pass"] >= 1, True)
+
+    def test_deployment_preflight_warns_about_unignored_env(self):
+        from mahfal_devops.operations import deployment_preflight
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / ".env").write_text("DO_NOT_READ=this-is-a-secret", encoding="utf-8")
+            report = deployment_preflight(root)
+            finding = next(item for item in report["findings"] if item["check"] == "Environment secret protection")
+            self.assertEqual(finding["status"], "warning")
+            self.assertNotIn("DO_NOT_READ", json.dumps(report))
+
+    def test_deployment_preflight_rejects_missing_directory(self):
+        from mahfal_devops.operations import deployment_preflight
+        with self.assertRaisesRegex(ValueError, "existing directory"):
+            deployment_preflight("/path/that/does/not/exist/mahfal")
 if __name__ == "__main__":
     unittest.main()
 
