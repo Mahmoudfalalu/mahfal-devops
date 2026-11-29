@@ -4,7 +4,7 @@
 
 MAHFAL DevOps is an early-stage Python CLI for independent developers and small teams managing Linux servers and web applications. It aims to make routine operational checks simple, transparent, and safe.
 
-## Current status — v0.13.0
+## Current status — v0.14.0
 
 Implemented MVP features:
 
@@ -24,8 +24,9 @@ Implemented MVP features:
 - **Docker diagnostics** — read the Docker client version and container names, images, and states using read-only Docker CLI commands.
 - **Docker Compose inventory** — list Compose projects and their reported status using `docker compose ls`; this does not start, stop, build, or modify containers.
 - **Docker container resource snapshot** — read one-time CPU, memory, network I/O, block I/O, and process-count metrics for running containers using `docker stats --no-stream`.
+- **VPS deployment preflight** — inspect a project directory for common runtime manifests, container configuration, environment templates, secret-ignore patterns, and deployment documentation. It does not execute project code or deploy anything.
 
-Monitoring currently runs when you invoke the command; it does not run continuously in the background and does not send alerts. TLS inspection requires outbound network access to the target host's TLS port (443 by default). Docker and Compose diagnostics require the Docker CLI, the Compose plugin, and permission to access the Docker daemon. Docker resource statistics report running containers only and are a one-time snapshot, not historical monitoring. The project does **not** automatically change firewall rules, harden servers, deploy applications, or restore backups. The logs command requires systemd's journalctl and may show only entries the current user is permitted to read.
+Monitoring currently runs when you invoke the command; it does not run continuously in the background and does not send alerts. TLS inspection requires outbound network access to the target host's TLS port (443 by default). Docker and Compose diagnostics require the Docker CLI, the Compose plugin, and permission to access the Docker daemon. Docker resource statistics report running containers only and are a one-time snapshot, not historical monitoring. The deployment preflight is static and advisory; it does not validate application behavior, install dependencies, change server settings, or deploy applications. The project does **not** automatically change firewall rules, harden servers, deploy applications, or restore backups. The logs command requires systemd's journalctl and may show only entries the current user is permitted to read.
 
 ## Requirements
 
@@ -118,6 +119,15 @@ Example configuration:
 }
 ```
 
+Inspect a project before VPS deployment (static and read-only):
+
+```bash
+mahfal deploy-check ./my-app
+mahfal deploy-check ./my-app --json
+```
+
+The check detects common application manifests and flags missing deployment documentation or environment templates. It never reads `.env` contents or executes project code.
+
 Show one-time resource statistics for running Docker containers (read-only):
 
 ```bash
@@ -195,7 +205,8 @@ Please read [CONTRIBUTING.md](CONTRIBUTING.md) before submitting changes and [SE
 - [ ] Safe restore workflow
 - [x] Read-only Docker Compose project inventory
 - [x] One-time Docker container CPU, memory, network, block I/O, and process metrics
-- [ ] Deployment helpers with explicit confirmation
+- [x] Read-only VPS deployment preflight checklist
+- [ ] Guided deployment execution with explicit confirmation
 - [ ] Security baseline checks and hardening guidance
 - [x] Optional local read-only web dashboard
 - [x] Read-only system journal log inspection
