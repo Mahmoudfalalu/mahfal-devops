@@ -4,7 +4,7 @@ import argparse
 import json
 import sys
 
-from .operations import ssh_check, create_backup, disk_report, resource_report, dns_lookup, docker_report, docker_stats_report, deployment_preflight, health_check, journal_report, compose_report, run_monitor, security_audit, system_report, verify_backup
+from .operations import remote_monitor, ssh_check, create_backup, disk_report, resource_report, dns_lookup, docker_report, docker_stats_report, deployment_preflight, health_check, journal_report, compose_report, run_monitor, security_audit, system_report, verify_backup
 from .tls import tls_check
 from .dashboard import run_dashboard
 
@@ -18,6 +18,13 @@ def build_parser() -> argparse.ArgumentParser:
     ssh.add_argument("--port", type=int, default=22, help="SSH port (default: 22)")
     ssh.add_argument("--identity", help="Path to a private key file; the key stays on this device")
     ssh.add_argument("--timeout", type=int, default=10, help="Connection timeout in seconds (1-60)")
+    remote = sub.add_parser("remote-monitor", help="Collect a read-only Linux metrics snapshot from a VPS over SSH")
+    remote.add_argument("host", help="VPS hostname or IP address")
+    remote.add_argument("--user", required=True, help="SSH username")
+    remote.add_argument("--port", type=int, default=22, help="SSH port (default: 22)")
+    remote.add_argument("--identity", help="Path to a private key file; the key stays on this device")
+    remote.add_argument("--timeout", type=int, default=10, help="Connection timeout in seconds (1-60)")
+    remote.add_argument("--json", action="store_true", dest="json_output", help="Print machine-readable JSON")
     sub.add_parser("system", help="Display a read-only system report")
     dashboard = sub.add_parser("dashboard", help="Start the local read-only web dashboard")
     dashboard.add_argument("--host", default="127.0.0.1", help="Bind address (default: localhost only)")
@@ -73,6 +80,22 @@ def main(argv: list[str] | None = None) -> int:
                 args.host, args.user, port=args.port,
                 identity_file=args.identity, timeout=args.timeout,
             )
+        elif args.command == "remote-monitor":
+            result = remote_monitor(
+                args.host, args.user, port=args.port,
+                identity_file=args.identity, timeout=args.timeout,
+            )
+            if args.json_output:
+                print(json.dumps(result, indent=2))
+                return 0
+            print(f"Remote server: {result['username']}@{result['host']}:{result['port']}")
+            print(f"CPU usage: {result['cpu_percent']}% ({result['cpu_count']} logical CPUs)")
+            print(f"Memory used: {result['memory_used_percent']}%")
+            print(f"Disk used (/): {result['disk_used_percent']}%")
+            print("Load average (1/5/15 min): " + ", ".join(str(x) for x in result["load_average"]))
+            print(f"Uptime: {result['uptime_seconds']} seconds")
+            print(f"Scope: {result['scope']}")
+            return 0
         elif args.command == "system":
             result = system_report()
         elif args.command == "resources":
