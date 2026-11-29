@@ -4,7 +4,7 @@ import argparse
 import json
 import sys
 
-from .operations import remote_monitor, ssh_check, create_backup, disk_report, resource_report, dns_lookup, docker_report, docker_stats_report, deployment_preflight, health_check, journal_report, compose_report, run_monitor, security_audit, system_report, verify_backup
+from .operations import remote_monitor, ssh_check, create_backup, disk_report, resource_report, dns_lookup, dns_scan, traceroute_host, whois_lookup, ping_host, port_check, reverse_dns, docker_report, docker_stats_report, deployment_preflight, health_check, journal_report, compose_report, run_monitor, security_audit, system_report, verify_backup
 from .tls import tls_check
 from .dashboard import run_dashboard
 from . import __version__
@@ -47,6 +47,24 @@ def build_parser() -> argparse.ArgumentParser:
     deploy_check = sub.add_parser("deploy-check", help="Inspect a project for VPS deployment readiness without changing it")
     deploy_check.add_argument("project", help="Path to the application project directory")
     deploy_check.add_argument("--json", action="store_true", dest="json_output", help="Print machine-readable JSON")
+    dnsscan = sub.add_parser("dnsscan", help="Inspect common DNS records (no brute force)")
+    dnsscan.add_argument("hostname")
+    trace = sub.add_parser("traceroute", help="Trace the network route to a host")
+    trace.add_argument("hostname")
+    trace.add_argument("--max-hops", type=int, default=20)
+    trace.add_argument("--timeout", type=int, default=2, help="Timeout per hop in seconds (1-5)")
+    whois = sub.add_parser("whois", help="Look up domain or IP registration information")
+    whois.add_argument("query")
+    ping = sub.add_parser("ping", help="Send up to four ICMP echo requests")
+    ping.add_argument("hostname")
+    ping.add_argument("--count", type=int, default=4)
+    ping.add_argument("--timeout", type=int, default=2)
+    port = sub.add_parser("port-check", help="Check one TCP port on a host")
+    port.add_argument("hostname")
+    port.add_argument("port", type=int)
+    port.add_argument("--timeout", type=float, default=3.0)
+    reverse = sub.add_parser("reverse-dns", help="Look up the PTR hostname for an IP address")
+    reverse.add_argument("ip_address")
     dns = sub.add_parser("dns", help="Resolve a hostname to IPv4 and IPv6 addresses")
     dns.add_argument("hostname", help="Hostname only, e.g. example.com")
     health = sub.add_parser("health", help="Check an HTTP or HTTPS endpoint")
