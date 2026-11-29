@@ -47,6 +47,15 @@ class CliDispatchTests(unittest.TestCase):
         self.assertEqual(main(["logs", "--lines", "25", "--unit", "ssh.service"]), 0)
         report.assert_called_once_with(25, unit="ssh.service")
 
+    def test_compose_command_is_registered(self):
+        args = build_parser().parse_args(["compose"])
+        self.assertEqual(args.command, "compose")
+
+    @patch("mahfal_devops.cli.compose_report", return_value={"project_count": 0, "projects": []})
+    def test_compose_command_dispatches(self, report):
+        self.assertEqual(main(["compose"]), 0)
+        report.assert_called_once_with()
+
 
 if __name__ == "__main__":
     unittest.main()
