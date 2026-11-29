@@ -555,3 +555,144 @@ def docker_stats_report() -> dict[str, object]:
         "container_count": len(containers),
         "containers": containers,
     }
+
+
+
+def deployment_preflight(project_path: str | os.PathLike[str]) -> dict[str, object]:
+    """Inspect common deployment files and return a safe, read-only readiness checklist.
+
+    This function never executes project code, reads .env contents, or changes files.
+    """
+    root = Path(project_path).expanduser().resolve()
+    if not root.exists() or not root.is_dir():
+        raise ValueError(f"Project path must be an existing directory: {root}")
+
+    known_files = [
+        "Dockerfile", "docker-compose.yml", "docker-compose.yaml",
+        "compose.yml", "compose.yaml", "requirements.txt", "pyproject.toml",
+        "package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock",
+        "manage.py", "go.mod", "Cargo.toml", "Gemfile", "index.html",
+        ".env", ".env.example", ".env.sample", ".gitignore", "README.md",
+    ]
+    present = [name for name in known_files if (root / name).is_file()]
+    stacks = []
+    if (root / "Dockerfile").is_file() or any((root / name).is_file() for name in ("docker-compose.yml", "docker-compose.yaml", "compose.yml", "compose.yaml")):
+        stacks.append("Docker / Docker Compose")
+    if (root / "requirements.txt").is_file() or (root / "pyproject.toml").is_file():
+        stacks.append("Python")
+    if (root / "package.json").is_file():
+        stacks.append("Node.js")
+    if (root / "manage.py").is_file():
+        stacks.append("Django (likely)")
+    if (root / "go.mod").is_file():
+        stacks.append("Go")
+    if (root / "Cargo.toml").is_file():
+        stacks.append("Rust")
+    if (root / "Gemfile").is_file():
+        stacks.append("Ruby")
+    if (root / "index.html").is_file() and not stacks:
+        stacks.append("Static website")
+
+    findings = []
+    dockerfile = (root / "Dockerfile").is_file()
+    compose = any((root / name).is_file() for name in ("docker-compose.yml", "docker-compose.yaml", "compose.yml", "compose.yaml"))
+    if dockerfile or compose:
+        findings.append({
+            "status": "pass",
+            "check": "Container configuration",
+            "details": "Docker configuration file detected.",
+            "recommendation": "Review image versions, exposed ports, health checks, and runtime permissions before deployment.",
+        })
+    else:
+        findings.append({
+            "status": "info",
+            "check": "Container configuration",
+            "details": "No Dockerfile or Compose file was found.",
+            "recommendation": "If you want containerized deployment, add a reviewed Dockerfile and Compose configuration.",
+        })
+
+    env_exists = (root / ".env").is_file()
+    ignore_path = root / ".gitignore"
+    ignored_env = False
+    if ignore_path.is_file():
+        try:
+            patterns = [line.strip() for line in ignore_path.read_text(encoding="utf-8").splitlines()]
+            ignored_env = any(line in {".env", ".env*", "*.env"} for line in patterns)
+        except (OSError, UnicodeError):
+            ignored_env = False
+    if env_exists and not ignored_env:
+        findings.append({
+            "status": "warning",
+            "check": "Environment secret protection",
+            "details": "A .env file exists, but a clear .gitignore rule for environment files was not detected. Its contents were not read.",
+            "recommendation": "Add an appropriate .env ignore rule and verify secrets are not committed. Use the VPS secret manager or protected environment variables.",
+        })
+    elif env_exists:
+        findings.append({
+            "status": "info",
+            "check": "Environment secret protection",
+            "details": "A .env file exists and a matching ignore pattern was detected. Its contents were not read.",
+            "recommendation": "Confirm the file is not already tracked by Git and never publish its contents.",
+        })
+    else:
+        findings.append({
+            "status": "info",
+            "check": "Environment configuration",
+            "details": "No .env file was detected in the project root.",
+            "recommendation": "Document required environment variables in a safe example file; keep real credentials outside source control.",
+        })
+
+    if (root / ".env.example").is_file() or (root / ".env.sample").is_file():
+        findings.append({
+            "status": "pass",
+            "check": "Environment template",
+            "details": "An environment example/template file was detected.",
+            "recommendation": "Ensure it contains placeholder values only, never live credentials.",
+        })
+    else:
+        findings.append({
+            "status": "warning",
+            "check": "Environment template",
+            "details": "No .env.example or .env.sample file was found.",
+            "recommendation": "Consider documenting required variable names with safe placeholder values.",
+        })
+
+    if (root / "README.md").is_file():
+        findings.append({
+            "status": "pass",
+            "check": "Deployment documentation",
+            "details": "README.md was found.",
+            "recommendation": "Ensure it documents install, start, health-check, environment, and rollback procedures.",
+        })
+    else:
+        findings.append({
+            "status": "warning",
+            "check": "Deployment documentation",
+            "details": "README.md was not found.",
+            "recommendation": "Add deployment and operational instructions before handing the project to a server operator.",
+        })
+
+    if not stacks:
+        findings.append({
+            "status": "warning",
+            "check": "Application type",
+            "details": "No common application manifest was detected at the project root.",
+            "recommendation": "Identify the runtime, install command, start command, listening port, and health endpoint manually.",
+        })
+    else:
+        findings.append({
+            "status": "pass",
+            "check": "Application type",
+            "details": "Detected: " + ", ".join(stacks),
+            "recommendation": "Confirm the detected runtime and required version match the target VPS.",
+        })
+
+    counts = {state: sum(1 for item in findings if item["status"] == state) for state in ("pass", "warning", "info")}
+    return {
+        "project_path": str(root),
+        "detected_stacks": stacks or ["unknown"],
+        "files_detected": present,
+        "summary": counts,
+        "findings": findings,
+        "scope": "Static, read-only preflight. No project code was executed and no files or server settings were changed.",
+    }
