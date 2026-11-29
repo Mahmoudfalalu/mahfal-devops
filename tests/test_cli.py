@@ -57,5 +57,15 @@ class CliDispatchTests(unittest.TestCase):
         report.assert_called_once_with()
 
 
+
+    def test_docker_stats_command_is_registered(self):
+        args = build_parser().parse_args(["docker-stats"])
+        self.assertEqual(args.command, "docker-stats")
+
+    @patch("mahfal_devops.cli.docker_stats_report", return_value={"container_count": 0, "containers": []})
+    def test_docker_stats_command_dispatches(self, report):
+        self.assertEqual(main(["docker-stats"]), 0)
+        report.assert_called_once_with()
+
 if __name__ == "__main__":
     unittest.main()
