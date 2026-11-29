@@ -4,7 +4,7 @@ import argparse
 import json
 import sys
 
-from .operations import create_backup, disk_report, resource_report, dns_lookup, docker_report, health_check, run_monitor, security_audit, system_report, verify_backup
+from .operations import create_backup, disk_report, resource_report, dns_lookup, docker_report, health_check, journal_report, run_monitor, security_audit, system_report, verify_backup
 from .tls import tls_check
 from .dashboard import run_dashboard
 
@@ -23,6 +23,9 @@ def build_parser() -> argparse.ArgumentParser:
     disk.add_argument("--warning-percent", type=float, default=80.0)
     disk.add_argument("--critical-percent", type=float, default=90.0)
     sub.add_parser("security", help="Run a read-only Linux security snapshot")
+    logs = sub.add_parser("logs", help="Read recent systemd journal entries")
+    logs.add_argument("--lines", type=int, default=50, help="Number of recent entries (1-5000)")
+    logs.add_argument("--unit", help="Filter by a systemd unit, e.g. ssh.service")
     sub.add_parser("docker", help="Display read-only Docker version and container diagnostics")
     dns = sub.add_parser("dns", help="Resolve a hostname to IPv4 and IPv6 addresses")
     dns.add_argument("hostname", help="Hostname only, e.g. example.com")
@@ -69,6 +72,11 @@ def main(argv: list[str] | None = None) -> int:
             return 0 if result["healthy"] else 1
         elif args.command == "security":
             result = security_audit()
+        elif args.command == "logs":
+            result = journal_report(args.lines, unit=args.unit)
+            for entry in result["entries"]:
+                print(entry)
+            return 0
         elif args.command == "docker":
             result = docker_report()
         elif args.command == "dns":
