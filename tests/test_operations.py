@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import patch, Mock
 from pathlib import Path
 
-from mahfal_devops.operations import create_backup, disk_report, _cpu_usage_percent, _parse_proc_meminfo, dns_lookup, docker_report, health_check, run_monitor, security_audit, system_report, verify_backup
+from mahfal_devops.operations import create_backup, disk_report, _cpu_usage_percent, _parse_proc_meminfo, dns_lookup, dns_scan, traceroute_host, whois_lookup, ping_host, port_check, reverse_dns, docker_report, health_check, run_monitor, security_audit, system_report, verify_backup
 
 
 class OperationsTests(unittest.TestCase):
@@ -40,6 +40,61 @@ class OperationsTests(unittest.TestCase):
     def test_dns_lookup_rejects_url_input(self):
         with self.assertRaises(ValueError):
             dns_lookup("https://example.com")
+
+
+    @patch("mahfal_devops.operations.shutil.which", return_value="/usr/bin/dig")
+    @patch("mahfal_devops.operations.subprocess.run")
+    def test_dns_scan_queries_common_records(self, run, which):
+        run.return_value = Mock(stdout="example.com. 300 IN A 192.0.2.1\\n", returncode=0)
+        result = dns_scan("example.com")
+        self.assertEqual(result["hostname"], "example.com")
+        self.assertEqual(result["records"]["A"], ["example.com. 300 IN A 192.0.2.1"])
+        self.assertEqual(run.call_count, 7)
+
+    @patch("mahfal_devops.operations.shutil.which", return_value=None)
+    def test_dns_scan_explains_missing_dig(self, which):
+        with self.assertRaisesRegex(ValueError, "dig"):
+            dns_scan("example.com")
+
+    @patch("mahfal_devops.operations.shutil.which", return_value="/usr/bin/traceroute")
+    @patch("mahfal_devops.operations.subprocess.run")
+    def test_traceroute_is_bounded(self, run, which):
+        run.return_value = Mock(stdout="1 192.0.2.1\\n", stderr="", returncode=0)
+        result = traceroute_host("example.com", max_hops=5, timeout=1)
+        self.assertEqual(result["max_hops"], 5)
+        self.assertIn("-m", run.call_args.args[0])
+
+    def test_traceroute_rejects_excessive_hops(self):
+        with self.assertRaisesRegex(ValueError, "1 and 30"):
+            traceroute_host("example.com", max_hops=100)
+
+    @patch("mahfal_devops.operations.shutil.which", return_value="/usr/bin/whois")
+    @patch("mahfal_devops.operations.subprocess.run")
+    def test_whois_returns_registration_output(self, run, which):
+        run.return_value = Mock(stdout="Domain Name: EXAMPLE.COM", stderr="", returncode=0)
+        self.assertIn("EXAMPLE.COM", whois_lookup("example.com")["output"])
+
+    @patch("mahfal_devops.operations.shutil.which", return_value="/usr/bin/ping")
+    @patch("mahfal_devops.operations.subprocess.run")
+    def test_ping_limits_probe_count(self, run, which):
+        run.return_value = Mock(stdout="1 packets transmitted", stderr="", returncode=0)
+        self.assertTrue(ping_host("example.com", count=1)["reachable"])
+        self.assertIn("-c", run.call_args.args[0])
+
+    def test_port_check_validates_single_port(self):
+        with self.assertRaisesRegex(ValueError, "between 1 and 65535"):
+            port_check("example.com", 70000)
+
+    @patch("mahfal_devops.operations.socket.create_connection")
+    def test_port_check_reports_open_port(self, connect):
+        connect.return_value.__enter__.return_value = Mock()
+        result = port_check("example.com", 443)
+        self.assertTrue(result["open"])
+
+    @patch("mahfal_devops.operations.socket.gethostbyaddr", return_value=("host.example", [], ["192.0.2.1"]))
+    def test_reverse_dns_lookup(self, lookup):
+        result = reverse_dns("192.0.2.1")
+        self.assertEqual(result["hostname"], "host.example")
 
     @patch("mahfal_devops.operations.platform.system", return_value="Darwin")
     def test_security_audit_marks_non_linux_checks_unavailable(self, system):
