@@ -442,3 +442,35 @@ def resource_report(interval: float = 1.0) -> dict[str, object]:
         "Load average (1, 5, 15 min)": load_average if load_average is not None else "unavailable",
         "CPU cores": os.cpu_count() or "unknown",
     }
+
+
+
+def journal_report(lines: int = 50, unit: str | None = None) -> dict[str, object]:
+    """Read recent system journal entries without changing system state."""
+    if not 1 <= lines <= 5000:
+        raise ValueError("Log line count must be between 1 and 5000")
+    command = ["journalctl", "--no-pager", "--output=short-iso", "-n", str(lines)]
+    if unit:
+        value = unit.strip()
+        if not value or value.startswith("-") or any(char.isspace() for char in value):
+            raise ValueError("Unit must be a non-empty systemd unit name without spaces")
+        command.extend(["--unit", value])
+    try:
+        result = subprocess.run(
+            command, check=False, capture_output=True, text=True, timeout=20,
+        )
+    except FileNotFoundError as exc:
+        raise ValueError("journalctl was not found. This command requires systemd journal tools.") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise ValueError("Reading the system journal timed out.") from exc
+    if result.returncode != 0:
+        detail = (result.stderr or result.stdout or "journalctl failed").strip()
+        raise ValueError(f"Could not read system journal: {detail}")
+    entries = [line for line in result.stdout.splitlines() if line.strip()]
+    return {
+        "source": "systemd journal",
+        "unit": unit or "all",
+        "requested_lines": lines,
+        "returned_lines": len(entries),
+        "entries": entries,
+    }
