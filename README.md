@@ -8,6 +8,8 @@ MAHFAL DevOps is an early-stage Python CLI for independent developers and small 
 
 Implemented MVP features:
 
+- **Remote VPS monitoring over SSH** — collect a one-time CPU utilization, RAM, root filesystem, load-average, and uptime snapshot from a Linux VPS using a fixed Python 3 standard-library script. Strict host-key verification and batch authentication are enabled; no remote settings or files are changed.
+
 - **SSH connection check** — use the local OpenSSH client in batch mode to test a VPS connection and read its OS/kernel string with a fixed `uname -a` command. Strict host-key verification remains enabled; no password prompts, key uploads, or remote configuration changes.
 
 - **Local web dashboard** — serve a responsive, dependency-free dashboard for read-only system, CPU/RAM, disk, and security snapshots. It binds to `127.0.0.1` by default and refreshes every five seconds.
