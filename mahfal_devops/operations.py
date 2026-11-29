@@ -761,3 +761,104 @@ def ssh_check(
         "remote_system": result.stdout.strip(),
         "scope": "SSH connectivity test and fixed read-only uname command; no remote changes made.",
     }
+
+
+def remote_monitor(
+    host: str,
+    username: str,
+    port: int = 22,
+    identity_file: str | os.PathLike[str] | None = None,
+    timeout: int = 10,
+) -> dict[str, object]:
+    """Collect a read-only CPU, memory, disk, load, and uptime snapshot over SSH.
+
+    The remote side runs a fixed, base64-encoded Python standard-library script.
+    Strict host-key verification and batch authentication are always enabled.
+    """
+    import base64
+    import re
+
+    host = host.strip()
+    username = username.strip()
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.:-]*", host):
+        raise ValueError("Host must be a hostname or IP address without spaces or SSH options")
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.-]*", username):
+        raise ValueError("Username contains unsupported characters")
+    if not isinstance(port, int) or isinstance(port, bool) or not 1 <= port <= 65535:
+        raise ValueError("SSH port must be between 1 and 65535")
+    if not isinstance(timeout, int) or isinstance(timeout, bool) or not 1 <= timeout <= 60:
+        raise ValueError("SSH timeout must be between 1 and 60 seconds")
+
+    remote_script = (
+        "import json, os, shutil, time\\n"
+        "def cpu_times():\\n"
+        "    parts = open('/proc/stat', encoding='ascii').readline().split()[1:]\\n"
+        "    values = [int(x) for x in parts]\\n"
+        "    return sum(values), values[3] + (values[4] if len(values) > 4 else 0)\\n"
+        "before = cpu_times()\\n"
+        "time.sleep(1)\\n"
+        "after = cpu_times()\\n"
+        "total_delta = max(0, after[0] - before[0])\\n"
+        "idle_delta = max(0, after[1] - before[1])\\n"
+        "cpu = round(max(0.0, min(100.0, (total_delta-idle_delta)/total_delta*100)), 2) if total_delta else 0.0\\n"
+        "mem = {}\\n"
+        "for line in open('/proc/meminfo', encoding='ascii'):\\n"
+        "    p = line.split()\\n"
+        "    if len(p) >= 2 and p[0].rstrip(':') in ('MemTotal','MemAvailable'):\\n"
+        "        mem[p[0].rstrip(':')] = int(p[1]) * 1024\\n"
+        "total = mem.get('MemTotal', 0)\\n"
+        "available = mem.get('MemAvailable', 0)\\n"
+        "disk = shutil.disk_usage('/')\\n"
+        "uptime = float(open('/proc/uptime', encoding='ascii').read().split()[0])\\n"
+        "print(json.dumps({'cpu_percent': cpu, 'cpu_count': os.cpu_count(), 'memory_total_bytes': total, 'memory_available_bytes': available, 'memory_used_percent': round((total-available)/total*100, 2) if total else None, 'disk_total_bytes': disk.total, 'disk_used_bytes': disk.used, 'disk_free_bytes': disk.free, 'disk_used_percent': round(disk.used/disk.total*100, 2) if disk.total else None, 'load_average': list(os.getloadavg()), 'uptime_seconds': int(uptime)}))"
+    )
+    encoded = base64.b64encode(remote_script.encode("ascii")).decode("ascii")
+    remote_command = f"python3 -c \"import base64;exec(base64.b64decode('{encoded}'))\""
+    command = [
+        "ssh", "-p", str(port),
+        "-o", "BatchMode=yes",
+        "-o", f"ConnectTimeout={timeout}",
+        "-o", "StrictHostKeyChecking=yes",
+        f"{username}@{host}",
+        remote_command,
+    ]
+    identity_path = None
+    if identity_file is not None:
+        identity_path = Path(identity_file).expanduser()
+        if not identity_path.is_file():
+            raise ValueError(f"SSH identity file does not exist: {identity_path}")
+        command[1:1] = ["-i", str(identity_path)]
+
+    try:
+        result = subprocess.run(
+            command, check=True, capture_output=True, text=True,
+            timeout=timeout + 10,
+        )
+    except FileNotFoundError as exc:
+        raise ValueError("OpenSSH client was not found. Install it and ensure 'ssh' is on PATH.") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise ValueError("Remote monitoring timed out. Check the host, network, port, and timeout.") from exc
+    except subprocess.CalledProcessError as exc:
+        detail = (exc.stderr or exc.stdout or "SSH remote monitoring failed").strip()
+        raise ValueError(f"SSH remote monitoring failed: {detail}") from exc
+
+    try:
+        metrics = json.loads(result.stdout)
+    except json.JSONDecodeError as exc:
+        raise ValueError("Remote monitoring returned invalid JSON; ensure Python 3 is installed on the VPS.") from exc
+    required = {
+        "cpu_percent", "cpu_count", "memory_total_bytes", "memory_available_bytes",
+        "memory_used_percent", "disk_total_bytes", "disk_used_bytes",
+        "disk_free_bytes", "disk_used_percent", "load_average", "uptime_seconds",
+    }
+    if not isinstance(metrics, dict) or not required.issubset(metrics):
+        raise ValueError("Remote monitoring returned incomplete metrics.")
+    metrics.update({
+        "host": host,
+        "username": username,
+        "port": port,
+        "identity_file": str(identity_path) if identity_path else "OpenSSH default identity selection",
+        "connected": True,
+        "scope": "One-time read-only Linux metrics snapshot over SSH; no remote settings or files changed.",
+    })
+    return metrics
