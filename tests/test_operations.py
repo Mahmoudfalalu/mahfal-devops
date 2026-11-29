@@ -1,7 +1,7 @@
 import json
 import tempfile
 import unittest
-from unittest.mock import patch, Mock
+from unittest.mock import patch, Mock, MagicMock
 from pathlib import Path
 
 from mahfal_devops.operations import create_backup, disk_report, _cpu_usage_percent, _parse_proc_meminfo, dns_lookup, dns_scan, traceroute_host, whois_lookup, ping_host, port_check, reverse_dns, docker_report, health_check, run_monitor, security_audit, system_report, verify_backup
