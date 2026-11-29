@@ -86,6 +86,21 @@ class DashboardTests(unittest.TestCase):
                 server.server_close()
                 thread.join(timeout=2)
 
+
+    def test_task_runner_dispatches_dns_scan(self):
+        with patch("mahfal_devops.dashboard.dns_scan", return_value={"hostname": "example.com"}) as scan:
+            result = run_dashboard_task({"action": "dnsscan", "target": "example.com"})
+        self.assertEqual(result["hostname"], "example.com")
+        scan.assert_called_once_with("example.com")
+
+    def test_task_runner_validates_port_check(self):
+        with self.assertRaisesRegex(ValueError, "TCP port"):
+            run_dashboard_task({"action": "port-check", "target": "example.com", "port": 70000})
+
+    def test_task_runner_rejects_unknown_network_action(self):
+        with self.assertRaisesRegex(ValueError, "Unsupported task"):
+            run_dashboard_task({"action": "subdomain-bruteforce", "target": "example.com"})
+
     def test_dashboard_rejects_invalid_port(self):
         with self.assertRaises(ValueError):
             create_dashboard_server(port=70000)
