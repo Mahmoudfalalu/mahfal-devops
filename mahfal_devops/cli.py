@@ -4,7 +4,7 @@ import argparse
 import json
 import sys
 
-from .operations import create_backup, disk_report, resource_report, dns_lookup, docker_report, docker_stats_report, health_check, journal_report, compose_report, run_monitor, security_audit, system_report, verify_backup
+from .operations import create_backup, disk_report, resource_report, dns_lookup, docker_report, docker_stats_report, deployment_preflight, health_check, journal_report, compose_report, run_monitor, security_audit, system_report, verify_backup
 from .tls import tls_check
 from .dashboard import run_dashboard
 
@@ -29,6 +29,9 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("docker", help="Display read-only Docker version and container diagnostics")
     sub.add_parser("docker-stats", help="Show one-time read-only resource statistics for running containers")
     sub.add_parser("compose", help="List Docker Compose projects without changing them")
+    deploy_check = sub.add_parser("deploy-check", help="Inspect a project for VPS deployment readiness without changing it")
+    deploy_check.add_argument("project", help="Path to the application project directory")
+    deploy_check.add_argument("--json", action="store_true", dest="json_output", help="Print machine-readable JSON")
     dns = sub.add_parser("dns", help="Resolve a hostname to IPv4 and IPv6 addresses")
     dns.add_argument("hostname", help="Hostname only, e.g. example.com")
     health = sub.add_parser("health", help="Check an HTTP or HTTPS endpoint")
@@ -85,6 +88,20 @@ def main(argv: list[str] | None = None) -> int:
             result = compose_report()
         elif args.command == "docker-stats":
             result = docker_stats_report()
+        elif args.command == "deploy-check":
+            result = deployment_preflight(args.project)
+            if args.json_output:
+                print(json.dumps(result, indent=2))
+                return 0
+            print(f"Project: {result['project_path']}")
+            print(f"Detected: {', '.join(result['detected_stacks'])}")
+            print(f"Files: {', '.join(result['files_detected']) or 'none of the common files'}")
+            for finding in result["findings"]:
+                print(f"\n[{finding['status'].upper()}] {finding['check']}")
+                print(f"  {finding['details']}")
+                print(f"  Recommendation: {finding['recommendation']}")
+            print(f"\nScope: {result['scope']}")
+            return 0
         elif args.command == "dns":
             result = dns_lookup(args.hostname)
         elif args.command == "health":
