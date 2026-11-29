@@ -314,6 +314,9 @@ class RemoteMonitorTests(unittest.TestCase):
         self.assertIn("BatchMode=yes", command)
         self.assertEqual(command[-2], "ubuntu@192.0.2.10")
         self.assertIn("python3 -c", command[-1])
+        import base64
+        encoded_script = command[-1].split("'")[1]
+        compile(base64.b64decode(encoded_script), "<remote-monitor>", "exec")
 
     @patch("mahfal_devops.operations.subprocess.run")
     def test_remote_monitor_rejects_invalid_json(self, run):
