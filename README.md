@@ -4,11 +4,13 @@
 
 MAHFAL DevOps is an early-stage Python CLI for independent developers and small teams managing Linux servers and web applications. It aims to make routine operational checks simple, transparent, and safe.
 
-## Current status — v0.10.0
+## Current status — v0.11.0
 
 Implemented MVP features:
 
-- **Local web dashboard** — serve a responsive, dependency-free dashboard for read-only system, CPU/RAM, disk, and security snapshots. It binds to `127.0.0.1` by default and refreshes every five seconds.\n- **Linux resource snapshot** — sample CPU utilization and report memory usage/availability and 1/5/15-minute load averages using Linux procfs. This is an on-demand snapshot, not continuous monitoring.
+- **Local web dashboard** — serve a responsive, dependency-free dashboard for read-only system, CPU/RAM, disk, and security snapshots. It binds to `127.0.0.1` by default and refreshes every five seconds.
+- **System journal logs** — read recent systemd journal entries, optionally filtered by a unit; this is read-only and requires journalctl access.
+- **Linux resource snapshot** — sample CPU utilization and report memory usage/availability and 1/5/15-minute load averages using Linux procfs. This is an on-demand snapshot, not continuous monitoring.
 - **Disk capacity check** — report filesystem total, used, and free bytes plus configurable warning/critical usage thresholds. This is a point-in-time check of one existing directory.
 - **System report** — show OS, Python version, CPU count, memory (where available), disk usage, and uptime (where available).
 - **HTTP health check** — request one HTTP(S) URL and report status, response time, and basic errors.
@@ -21,7 +23,7 @@ Implemented MVP features:
 - **Backup verification** — read and validate a `.tar.gz` archive without extracting it; verify its SHA-256 sidecar when present, or require one.
 - **Docker diagnostics** — read the Docker client version and container names, images, and states using read-only Docker CLI commands.
 
-Monitoring currently runs when you invoke the command; it does not run continuously in the background and does not send alerts. TLS inspection requires outbound network access to the target host's TLS port (443 by default). Docker diagnostics require the Docker CLI and permission to access the Docker daemon. The project does **not** automatically change firewall rules, harden servers, deploy applications, or restore backups.
+Monitoring currently runs when you invoke the command; it does not run continuously in the background and does not send alerts. TLS inspection requires outbound network access to the target host's TLS port (443 by default). Docker diagnostics require the Docker CLI and permission to access the Docker daemon. The project does **not** automatically change firewall rules, harden servers, deploy applications, or restore backups. The logs command requires systemd's journalctl and may show only entries the current user is permitted to read.
 
 ## Requirements
 
@@ -43,6 +45,14 @@ python -m pip install -e ".[dev]"
 ```
 
 ## Usage
+
+Read recent system journal entries (systemd-based Linux servers):
+
+```bash
+mahfal logs
+mahfal logs --lines 100
+mahfal logs --unit ssh.service --lines 50
+```
 
 Run a read-only Linux security snapshot:
 
@@ -173,6 +183,7 @@ Please read [CONTRIBUTING.md](CONTRIBUTING.md) before submitting changes and [SE
 - [ ] Deployment helpers with explicit confirmation
 - [ ] Security baseline checks and hardening guidance
 - [x] Optional local read-only web dashboard
+- [x] Read-only system journal log inspection
 
 ## License
 
