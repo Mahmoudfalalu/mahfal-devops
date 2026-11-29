@@ -55,7 +55,7 @@ class DashboardTests(unittest.TestCase):
             run_dashboard_task({"action": "remote-monitor", "username": "deploy"})
 
     def test_task_api_accepts_allowlisted_task_and_rejects_unknown_action(self):
-        with patch("mahfal_devops.dashboard.dashboard_snapshot", return_value={"ok": True}), \\
+        with patch("mahfal_devops.dashboard.dashboard_snapshot", return_value={"ok": True}), \
              patch("mahfal_devops.dashboard.system_report", return_value={"Python": "3.x"}):
             server = create_dashboard_server(port=0)
             thread = threading.Thread(target=server.serve_forever, daemon=True)
