@@ -212,6 +212,138 @@ def dns_lookup(hostname: str) -> dict[str, object]:
 
 
 
+
+def _validate_network_target(value: str) -> str:
+    target = value.strip().rstrip(".")
+    if not target or target.startswith("-") or any(ch.isspace() for ch in target) or "://" in target or "/" in target:
+        raise ValueError("Provide a hostname or IP address only.")
+    return target
+
+
+def dns_scan(hostname: str) -> dict[str, object]:
+    """Query common DNS record types using the local dig utility; no brute force."""
+    host = _validate_network_target(hostname)
+    dig = shutil.which("dig")
+    if not dig:
+        raise ValueError("The 'dig' utility is required. Install dnsutils (Termux: pkg install dnsutils).")
+    records: dict[str, list[str]] = {}
+    for record_type in ("A", "AAAA", "MX", "NS", "TXT", "CAA", "SOA"):
+        try:
+            result = subprocess.run(
+                [dig, "+time=2", "+tries=1", "+noall", "+answer", host, record_type],
+                capture_output=True, text=True, timeout=4, check=False,
+            )
+        except subprocess.TimeoutExpired:
+            records[record_type] = ["query timed out"]
+            continue
+        except OSError as exc:
+            raise ValueError(f"Could not run dig: {exc}") from exc
+        answers = [line.strip() for line in result.stdout.splitlines() if line.strip() and not line.lstrip().startswith(";")]
+        records[record_type] = answers
+    return {
+        "hostname": host,
+        "record_types_checked": list(records),
+        "records": records,
+        "scope": "Common DNS records only; no subdomain brute force or zone transfer.",
+    }
+
+
+def traceroute_host(hostname: str, max_hops: int = 20, timeout: int = 2) -> dict[str, object]:
+    """Run a bounded, one-probe-per-hop traceroute using an installed system utility."""
+    host = _validate_network_target(hostname)
+    if not isinstance(max_hops, int) or isinstance(max_hops, bool) or not 1 <= max_hops <= 30:
+        raise ValueError("Maximum hops must be between 1 and 30.")
+    if not isinstance(timeout, int) or isinstance(timeout, bool) or not 1 <= timeout <= 5:
+        raise ValueError("Per-hop timeout must be between 1 and 5 seconds.")
+    traceroute = shutil.which("traceroute")
+    tracepath = shutil.which("tracepath")
+    if traceroute:
+        command = [traceroute, "-n", "-m", str(max_hops), "-q", "1", "-w", str(timeout), host]
+        utility = "traceroute"
+    elif tracepath:
+        command = [tracepath, "-n", "-m", str(max_hops), host]
+        utility = "tracepath"
+    else:
+        raise ValueError("Install traceroute or iputils-tracepath to use this feature.")
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, timeout=max_hops * timeout + 5, check=False)
+    except subprocess.TimeoutExpired as exc:
+        raise ValueError("Traceroute exceeded its maximum execution time.") from exc
+    except OSError as exc:
+        raise ValueError(f"Could not run {utility}: {exc}") from exc
+    output = (result.stdout or result.stderr).strip()
+    return {"destination": host, "utility": utility, "return_code": result.returncode,
+            "output": output[:20000], "max_hops": max_hops, "scope": "Diagnostic route discovery; intermediate routers may not reply."}
+
+
+def whois_lookup(query: str, timeout: int = 15) -> dict[str, object]:
+    """Query registration data with the local whois client."""
+    target = _validate_network_target(query)
+    client = shutil.which("whois")
+    if not client:
+        raise ValueError("The 'whois' utility is required. Install whois on this device.")
+    try:
+        result = subprocess.run([client, target], capture_output=True, text=True, timeout=timeout, check=False)
+    except subprocess.TimeoutExpired as exc:
+        raise ValueError("WHOIS query timed out.") from exc
+    except OSError as exc:
+        raise ValueError(f"Could not run whois: {exc}") from exc
+    output = (result.stdout or result.stderr).strip()
+    if not output:
+        raise ValueError("WHOIS returned no registration data.")
+    return {"query": target, "return_code": result.returncode, "output": output[:20000],
+            "note": "WHOIS queries disclose the queried domain or IP to the selected registry/server."}
+
+
+def ping_host(hostname: str, count: int = 4, timeout: int = 2) -> dict[str, object]:
+    """Send a small, bounded number of ICMP echo requests."""
+    host = _validate_network_target(hostname)
+    if not isinstance(count, int) or isinstance(count, bool) or not 1 <= count <= 4:
+        raise ValueError("Ping count must be between 1 and 4.")
+    if not isinstance(timeout, int) or isinstance(timeout, bool) or not 1 <= timeout <= 5:
+        raise ValueError("Ping timeout must be between 1 and 5 seconds.")
+    client = shutil.which("ping")
+    if not client:
+        raise ValueError("The ping utility was not found on this device.")
+    command = [client, "-c", str(count), "-W", str(timeout), host]
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, timeout=count * timeout + 3, check=False)
+    except subprocess.TimeoutExpired as exc:
+        raise ValueError("Ping exceeded its maximum execution time.") from exc
+    except OSError as exc:
+        raise ValueError(f"Could not run ping: {exc}") from exc
+    return {"target": host, "reachable": result.returncode == 0,
+            "return_code": result.returncode, "output": (result.stdout or result.stderr).strip()[:12000]}
+
+
+def port_check(hostname: str, port: int, timeout: float = 3.0) -> dict[str, object]:
+    """Check one explicitly specified TCP port; this is not a port-range scanner."""
+    host = _validate_network_target(hostname)
+    if not isinstance(port, int) or isinstance(port, bool) or not 1 <= port <= 65535:
+        raise ValueError("Port must be between 1 and 65535.")
+    if not isinstance(timeout, (int, float)) or isinstance(timeout, bool) or not 0 < timeout <= 5:
+        raise ValueError("Timeout must be greater than zero and at most 5 seconds.")
+    try:
+        with socket.create_connection((host, port), timeout=float(timeout)):
+            return {"host": host, "port": port, "open": True, "status": "open"}
+    except (OSError, TimeoutError) as exc:
+        return {"host": host, "port": port, "open": False, "status": "closed or filtered", "detail": str(exc)}
+
+
+def reverse_dns(ip_address: str) -> dict[str, object]:
+    """Look up the PTR hostname for one IPv4 or IPv6 address."""
+    import ipaddress
+    value = ip_address.strip()
+    try:
+        parsed = ipaddress.ip_address(value)
+        hostname, aliases, addresses = socket.gethostbyaddr(str(parsed))
+    except ValueError as exc:
+        raise ValueError("Provide a valid IPv4 or IPv6 address.") from exc
+    except socket.herror as exc:
+        raise ValueError(f"Reverse DNS lookup failed: {exc}") from exc
+    return {"ip_address": str(parsed), "hostname": hostname, "aliases": aliases, "addresses": addresses}
+
+
 def security_audit() -> dict[str, object]:
     """Collect a read-only Linux security snapshot; this is not a full audit."""
     findings: list[dict[str, str]] = []
