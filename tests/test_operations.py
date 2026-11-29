@@ -166,6 +166,32 @@ class OperationsTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unit name"):
             journal_report(10, unit="--all")
 
+    @patch("mahfal_devops.operations.subprocess.run")
+    def test_compose_report_parses_project_list(self, run):
+        from mahfal_devops.operations import compose_report
+        run.return_value = Mock(stdout='[{"Name":"demo","Status":"running(1)","ConfigFiles":"compose.yaml"}]')
+        report = compose_report()
+        self.assertEqual(report["project_count"], 1)
+        self.assertEqual(report["projects"][0]["Name"], "demo")
+        self.assertEqual(run.call_args.args[0], ["docker", "compose", "ls", "--all", "--format", "json"])
+
+    @patch("mahfal_devops.operations.subprocess.run", side_effect=FileNotFoundError)
+    def test_compose_report_explains_missing_docker(self, run):
+        from mahfal_devops.operations import compose_report
+        with self.assertRaisesRegex(ValueError, "Docker CLI was not found"):
+            compose_report()
+
+    @patch("mahfal_devops.operations.subprocess.run")
+    def test_compose_report_handles_empty_output(self, run):
+        from mahfal_devops.operations import compose_report
+        run.return_value = Mock(stdout="")
+        report = compose_report()
+        self.assertEqual(report["project_count"], 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
+
 
 if __name__ == "__main__":
     unittest.main()
