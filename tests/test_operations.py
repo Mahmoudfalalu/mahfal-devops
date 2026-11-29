@@ -254,3 +254,39 @@ if __name__ == "__main__":
 
 if __name__ == "__main__":
     unittest.main()
+
+
+
+class SshCheckTests(unittest.TestCase):
+    @patch("mahfal_devops.operations.subprocess.run")
+    def test_ssh_check_uses_strict_batch_mode_and_fixed_read_only_command(self, run):
+        from mahfal_devops.operations import ssh_check
+        run.return_value = Mock(stdout="Linux vps 6.8.0 x86_64 GNU/Linux\n")
+        result = ssh_check("192.0.2.10", "ubuntu", port=2222)
+        self.assertTrue(result["connected"])
+        self.assertIn("Linux vps", result["remote_system"])
+        command = run.call_args.args[0]
+        self.assertIn("StrictHostKeyChecking=yes", command)
+        self.assertIn("BatchMode=yes", command)
+        self.assertEqual(command[-1], "uname -a")
+        self.assertEqual(command[-2], "ubuntu@192.0.2.10")
+
+    @patch("mahfal_devops.operations.subprocess.run", side_effect=FileNotFoundError)
+    def test_ssh_check_explains_missing_openssh(self, run):
+        from mahfal_devops.operations import ssh_check
+        with self.assertRaisesRegex(ValueError, "OpenSSH client was not found"):
+            ssh_check("example.com", "ubuntu")
+
+    def test_ssh_check_rejects_unsafe_host_and_user(self):
+        from mahfal_devops.operations import ssh_check
+        with self.assertRaisesRegex(ValueError, "Host must"):
+            ssh_check("-oProxyCommand=bad", "ubuntu")
+        with self.assertRaisesRegex(ValueError, "Username"):
+            ssh_check("example.com", "bad user")
+
+    def test_ssh_check_rejects_invalid_port_and_timeout(self):
+        from mahfal_devops.operations import ssh_check
+        with self.assertRaisesRegex(ValueError, "port"):
+            ssh_check("example.com", "ubuntu", port=0)
+        with self.assertRaisesRegex(ValueError, "timeout"):
+            ssh_check("example.com", "ubuntu", timeout=0)
