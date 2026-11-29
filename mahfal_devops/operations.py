@@ -696,3 +696,68 @@ def deployment_preflight(project_path: str | os.PathLike[str]) -> dict[str, obje
         "findings": findings,
         "scope": "Static, read-only preflight. No project code was executed and no files or server settings were changed.",
     }
+
+
+
+def ssh_check(
+    host: str,
+    username: str,
+    port: int = 22,
+    identity_file: str | os.PathLike[str] | None = None,
+    timeout: int = 10,
+) -> dict[str, object]:
+    """Test SSH access and read basic remote OS information.
+
+    Uses the system OpenSSH client in batch mode, keeps strict host-key checking
+    enabled, and executes only the fixed, read-only command 'uname -a'.
+    """
+    import re
+
+    host = host.strip()
+    username = username.strip()
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.:-]*", host):
+        raise ValueError("Host must be a hostname or IP address without spaces or SSH options")
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.-]*", username):
+        raise ValueError("Username contains unsupported characters")
+    if not isinstance(port, int) or isinstance(port, bool) or not 1 <= port <= 65535:
+        raise ValueError("SSH port must be between 1 and 65535")
+    if not isinstance(timeout, int) or isinstance(timeout, bool) or not 1 <= timeout <= 60:
+        raise ValueError("SSH timeout must be between 1 and 60 seconds")
+
+    command = [
+        "ssh", "-p", str(port),
+        "-o", "BatchMode=yes",
+        "-o", f"ConnectTimeout={timeout}",
+        "-o", "StrictHostKeyChecking=yes",
+        f"{username}@{host}",
+        "uname -a",
+    ]
+    identity_path = None
+    if identity_file is not None:
+        identity_path = Path(identity_file).expanduser()
+        if not identity_path.is_file():
+            raise ValueError(f"SSH identity file does not exist: {identity_path}")
+        command[1:1] = ["-i", str(identity_path)]
+
+    try:
+        result = subprocess.run(
+            command, check=True, capture_output=True, text=True,
+            timeout=timeout + 5,
+        )
+    except FileNotFoundError as exc:
+        raise ValueError("OpenSSH client was not found. Install it and ensure 'ssh' is on PATH.") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise ValueError("SSH connection timed out. Check the host, network, port, and timeout.") from exc
+    except subprocess.CalledProcessError as exc:
+        detail = (exc.stderr or exc.stdout or "SSH connection failed").strip()
+        raise ValueError(f"SSH connection failed: {detail}") from exc
+
+    return {
+        "host": host,
+        "username": username,
+        "port": port,
+        "identity_file": str(identity_path) if identity_path else "OpenSSH default identity selection",
+        "connected": True,
+        "remote_system": result.stdout.strip(),
+        "scope": "SSH connectivity test and fixed read-only uname command; no remote changes made.",
+    }
