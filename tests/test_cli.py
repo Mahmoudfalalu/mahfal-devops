@@ -101,3 +101,25 @@ class SshCliTests(unittest.TestCase):
         check.assert_called_once_with(
             "example.com", "ubuntu", port=22, identity_file=None, timeout=5,
         )
+
+
+
+class RemoteMonitorCliTests(unittest.TestCase):
+    def test_remote_monitor_command_is_registered(self):
+        args = build_parser().parse_args([
+            "remote-monitor", "192.0.2.10", "--user", "ubuntu", "--json",
+        ])
+        self.assertEqual(args.command, "remote-monitor")
+        self.assertEqual(args.host, "192.0.2.10")
+        self.assertTrue(args.json_output)
+
+    @patch("mahfal_devops.cli.remote_monitor", return_value={"host": "192.0.2.10", "cpu_percent": 10})
+    def test_remote_monitor_command_dispatches_json(self, monitor):
+        with patch("builtins.print") as output:
+            self.assertEqual(main([
+                "remote-monitor", "192.0.2.10", "--user", "ubuntu", "--json",
+            ]), 0)
+        monitor.assert_called_once_with(
+            "192.0.2.10", "ubuntu", port=22, identity_file=None, timeout=10,
+        )
+        output.assert_called_once()
