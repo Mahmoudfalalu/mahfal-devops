@@ -4,7 +4,7 @@ import argparse
 import json
 import sys
 
-from .operations import create_backup, disk_report, resource_report, dns_lookup, docker_report, health_check, journal_report, compose_report, run_monitor, security_audit, system_report, verify_backup
+from .operations import create_backup, disk_report, resource_report, dns_lookup, docker_report, docker_stats_report, health_check, journal_report, compose_report, run_monitor, security_audit, system_report, verify_backup
 from .tls import tls_check
 from .dashboard import run_dashboard
 
@@ -27,6 +27,7 @@ def build_parser() -> argparse.ArgumentParser:
     logs.add_argument("--lines", type=int, default=50, help="Number of recent entries (1-5000)")
     logs.add_argument("--unit", help="Filter by a systemd unit, e.g. ssh.service")
     sub.add_parser("docker", help="Display read-only Docker version and container diagnostics")
+    sub.add_parser("docker-stats", help="Show one-time read-only resource statistics for running containers")
     sub.add_parser("compose", help="List Docker Compose projects without changing them")
     dns = sub.add_parser("dns", help="Resolve a hostname to IPv4 and IPv6 addresses")
     dns.add_argument("hostname", help="Hostname only, e.g. example.com")
@@ -82,6 +83,8 @@ def main(argv: list[str] | None = None) -> int:
             result = docker_report()
         elif args.command == "compose":
             result = compose_report()
+        elif args.command == "docker-stats":
+            result = docker_stats_report()
         elif args.command == "dns":
             result = dns_lookup(args.hostname)
         elif args.command == "health":
