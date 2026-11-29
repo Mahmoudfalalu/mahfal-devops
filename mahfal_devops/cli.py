@@ -7,10 +7,12 @@ import sys
 from .operations import remote_monitor, ssh_check, create_backup, disk_report, resource_report, dns_lookup, docker_report, docker_stats_report, deployment_preflight, health_check, journal_report, compose_report, run_monitor, security_audit, system_report, verify_backup
 from .tls import tls_check
 from .dashboard import run_dashboard
+from . import __version__
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="mahfal", description="Lightweight, safe infrastructure tools.")
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
     ssh = sub.add_parser("ssh-check", help="Test SSH access and read basic remote system information")
     ssh.add_argument("host", help="VPS hostname or IP address")
