@@ -8,6 +8,8 @@ MAHFAL DevOps is an early-stage Python CLI for independent developers and small 
 
 Implemented MVP features:
 
+- **SSH connection check** — use the local OpenSSH client in batch mode to test a VPS connection and read its OS/kernel string with a fixed `uname -a` command. Strict host-key verification remains enabled; no password prompts, key uploads, or remote configuration changes.
+
 - **Local web dashboard** — serve a responsive, dependency-free dashboard for read-only system, CPU/RAM, disk, and security snapshots. It binds to `127.0.0.1` by default and refreshes every five seconds.
 - **System journal logs** — read recent systemd journal entries, optionally filtered by a unit; this is read-only and requires journalctl access.
 - **Linux resource snapshot** — sample CPU utilization and report memory usage/availability and 1/5/15-minute load averages using Linux procfs. This is an on-demand snapshot, not continuous monitoring.
@@ -182,7 +184,8 @@ python -m mahfal_devops verify ./backups/my-app-YYYYMMDDTHHMMSSZ.tar.gz --requir
 
 ## Safety and privacy
 
-- The SSH check uses OpenSSH batch mode, strict host-key verification, and a fixed read-only remote command; it does not upload keys or modify the server.\n- The system, resources, disk, security, and Docker commands only read information; the security snapshot invokes read-only inspection commands and does not change SSH, firewall, or service settings; they do not modify system settings or containers.
+- The SSH check uses OpenSSH batch mode, strict host-key verification, and a fixed read-only remote command; it does not upload keys or modify the server.\n- The SSH check uses OpenSSH batch mode, strict host-key verification, and a fixed read-only remote command; it does not upload keys or modify the server.
+- The system, resources, disk, security, and Docker commands only read information; the security snapshot invokes read-only inspection commands and does not change SSH, firewall, or service settings; they do not modify system settings or containers.
 - Health and monitor commands make outbound HTTP(S) requests only to URLs in your command/configuration.
 - DNS lookup uses the device or server system resolver and does not send application requests.
 - TLS inspection opens a TLS connection to the hostname and port you specify; it does not send application data or bypass certificate verification.
