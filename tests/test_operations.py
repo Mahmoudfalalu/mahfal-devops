@@ -147,14 +147,10 @@ class OperationsTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "checksum mismatch"):
                 verify_backup(archive)
 
-
-if __name__ == "__main__":
-    unittest.main()
-
     @patch("mahfal_devops.operations.subprocess.run")
     def test_journal_report_returns_recent_entries(self, run):
         from mahfal_devops.operations import journal_report
-        run.return_value = Mock(stdout="2026-11-29T00:00:00 host sshd[1]: started\n")
+        run.return_value = Mock(stdout="2026-11-29T00:00:00 host sshd[1]: started\\n")
         result = journal_report(10, unit="ssh.service")
         self.assertEqual(result["returned_lines"], 1)
         self.assertEqual(result["unit"], "ssh.service")
@@ -169,3 +165,7 @@ if __name__ == "__main__":
         from mahfal_devops.operations import journal_report
         with self.assertRaisesRegex(ValueError, "unit name"):
             journal_report(10, unit="--all")
+
+
+if __name__ == "__main__":
+    unittest.main()
