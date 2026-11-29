@@ -139,3 +139,50 @@ class VersionFlagTests(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 build_parser().parse_args(["--version"])
         output.write.assert_called_once_with(f"mahfal {__version__}\\n")
+
+
+class NetworkDiagnosticsCliTests(unittest.TestCase):
+    def test_network_commands_are_registered(self):
+        cases = [
+            (["dnsscan", "example.com"], "dnsscan"),
+            (["traceroute", "example.com", "--max-hops", "8"], "traceroute"),
+            (["whois", "example.com"], "whois"),
+            (["ping", "example.com", "--count", "2"], "ping"),
+            (["port-check", "example.com", "443"], "port-check"),
+            (["reverse-dns", "192.0.2.1"], "reverse-dns"),
+        ]
+        for argv, expected in cases:
+            with self.subTest(command=expected):
+                self.assertEqual(build_parser().parse_args(argv).command, expected)
+
+    @patch("mahfal_devops.cli.dns_scan", return_value={"hostname": "example.com"})
+    def test_dnsscan_dispatches(self, scan):
+        self.assertEqual(main(["dnsscan", "example.com"]), 0)
+        scan.assert_called_once_with("example.com")
+
+    @patch("mahfal_devops.cli.traceroute_host", return_value={"destination": "example.com"})
+    def test_traceroute_dispatches(self, trace):
+        self.assertEqual(main(["traceroute", "example.com", "--max-hops", "8"]), 0)
+        trace.assert_called_once_with("example.com", max_hops=8, timeout=2)
+
+    @patch("mahfal_devops.cli.whois_lookup", return_value={"query": "example.com"})
+    def test_whois_dispatches(self, whois):
+        self.assertEqual(main(["whois", "example.com"]), 0)
+        whois.assert_called_once_with("example.com")
+
+    @patch("mahfal_devops.cli.ping_host", return_value={"reachable": True})
+    def test_ping_dispatches(self, ping):
+        with patch("builtins.print"):
+            self.assertEqual(main(["ping", "example.com", "--count", "2"]), 0)
+        ping.assert_called_once_with("example.com", count=2, timeout=2)
+
+    @patch("mahfal_devops.cli.port_check", return_value={"open": True})
+    def test_port_check_dispatches(self, check):
+        with patch("builtins.print"):
+            self.assertEqual(main(["port-check", "example.com", "443"]), 0)
+        check.assert_called_once_with("example.com", 443, timeout=3.0)
+
+    @patch("mahfal_devops.cli.reverse_dns", return_value={"hostname": "host.example"})
+    def test_reverse_dns_dispatches(self, lookup):
+        self.assertEqual(main(["reverse-dns", "192.0.2.1"]), 0)
+        lookup.assert_called_once_with("192.0.2.1")
