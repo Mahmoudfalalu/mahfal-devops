@@ -49,6 +49,17 @@ python -m pip install -e ".[dev]"
 
 ## Usage
 
+Test an SSH connection to a VPS and read basic remote system information:
+
+```bash
+mahfal ssh-check 203.0.113.10 --user ubuntu
+mahfal ssh-check example.com --user deploy --port 2222
+mahfal ssh-check example.com --user deploy --identity ~/.ssh/id_ed25519 --timeout 15
+```
+
+The SSH command requires the OpenSSH client and a previously trusted host key in your local known-hosts file. It uses batch mode and strict host-key checking; it will not prompt for or store passwords. The optional identity path points to a private key already on your device. The key contents are never read by MAHFAL DevOps or uploaded. This first SSH milestone runs only the fixed, read-only `uname -a` command; it is not a general remote shell or deployment engine.
+
+
 Read recent system journal entries (systemd-based Linux servers):
 
 ```bash
