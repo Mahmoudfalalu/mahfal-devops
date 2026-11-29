@@ -4,7 +4,7 @@
 
 MAHFAL DevOps is an early-stage Python CLI for independent developers and small teams managing Linux servers and web applications. It aims to make routine operational checks simple, transparent, and safe.
 
-## Current status — v0.16.0
+## Current status — v0.17.0
 
 Implemented MVP features:
 
