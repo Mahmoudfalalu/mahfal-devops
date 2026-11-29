@@ -4,7 +4,7 @@
 
 MAHFAL DevOps is an early-stage Python CLI for independent developers and small teams managing Linux servers and web applications. It aims to make routine operational checks simple, transparent, and safe.
 
-## Current status — v0.14.0
+## Current status — v0.15.0
 
 Implemented MVP features:
 
@@ -171,7 +171,7 @@ python -m mahfal_devops verify ./backups/my-app-YYYYMMDDTHHMMSSZ.tar.gz --requir
 
 ## Safety and privacy
 
-- The system, resources, disk, security, and Docker commands only read information; the security snapshot invokes read-only inspection commands and does not change SSH, firewall, or service settings; they do not modify system settings or containers.
+- The SSH check uses OpenSSH batch mode, strict host-key verification, and a fixed read-only remote command; it does not upload keys or modify the server.\n- The system, resources, disk, security, and Docker commands only read information; the security snapshot invokes read-only inspection commands and does not change SSH, firewall, or service settings; they do not modify system settings or containers.
 - Health and monitor commands make outbound HTTP(S) requests only to URLs in your command/configuration.
 - DNS lookup uses the device or server system resolver and does not send application requests.
 - TLS inspection opens a TLS connection to the hostname and port you specify; it does not send application data or bypass certificate verification.
@@ -206,7 +206,7 @@ Please read [CONTRIBUTING.md](CONTRIBUTING.md) before submitting changes and [SE
 - [x] Read-only Docker Compose project inventory
 - [x] One-time Docker container CPU, memory, network, block I/O, and process metrics
 - [x] Read-only VPS deployment preflight checklist
-- [ ] Guided deployment execution with explicit confirmation
+- [ ] Guided deployment execution with explicit confirmation\n- [x] SSH connectivity check with strict host-key verification and read-only remote system information
 - [ ] Security baseline checks and hardening guidance
 - [x] Optional local read-only web dashboard
 - [x] Read-only system journal log inspection
