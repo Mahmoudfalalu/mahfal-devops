@@ -123,3 +123,19 @@ class RemoteMonitorCliTests(unittest.TestCase):
             "192.0.2.10", "ubuntu", port=22, identity_file=None, timeout=10,
         )
         output.assert_called_once()
+
+
+
+class VersionFlagTests(unittest.TestCase):
+    def test_version_flag_prints_package_version(self):
+        from mahfal_devops import __version__
+        with self.assertRaises(SystemExit) as raised:
+            build_parser().parse_args(["--version"])
+        self.assertEqual(raised.exception.code, 0)
+
+    def test_version_flag_output(self):
+        from mahfal_devops import __version__
+        with patch("sys.stdout") as output:
+            with self.assertRaises(SystemExit):
+                build_parser().parse_args(["--version"])
+        output.write.assert_called_once_with(f"mahfal {__version__}\\n")
