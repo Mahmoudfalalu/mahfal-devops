@@ -4,7 +4,7 @@
 
 MAHFAL DevOps is an early-stage Python CLI for independent developers and small teams managing Linux servers and web applications. It aims to make routine operational checks simple, transparent, and safe.
 
-## Current status — v0.15.0
+## Current status — v0.16.0
 
 Implemented MVP features:
 
@@ -50,6 +50,15 @@ python -m pip install -e ".[dev]"
 ```
 
 ## Usage
+
+Collect a one-time read-only resource snapshot from a Linux VPS (Python 3 is required on the VPS):
+
+```bash
+mahfal remote-monitor 203.0.113.10 --user ubuntu
+mahfal remote-monitor 203.0.113.10 --user ubuntu --identity ~/.ssh/id_ed25519 --json
+```
+
+The remote monitor requires SSH access, a trusted host key, and Python 3 on the VPS. It reports CPU utilization sampled over one second, memory, root filesystem capacity, load averages, and uptime. It is a one-time snapshot, not continuous monitoring or alerting. It does not upload files, read environment secrets, or change server settings.
 
 Test an SSH connection to a VPS and read basic remote system information:
 
@@ -221,7 +230,7 @@ Please read [CONTRIBUTING.md](CONTRIBUTING.md) before submitting changes and [SE
 - [x] One-time Docker container CPU, memory, network, block I/O, and process metrics
 - [x] Read-only VPS deployment preflight checklist
 - [ ] Guided deployment execution with explicit confirmation
-- [x] SSH connectivity check with strict host-key verification and read-only remote system information
+- [x] SSH connectivity check with strict host-key verification and read-only remote system information\n- [x] One-time remote CPU, memory, disk, load, and uptime monitoring over SSH
 - [ ] Security baseline checks and hardening guidance
 - [x] Optional local read-only web dashboard
 - [x] Read-only system journal log inspection
