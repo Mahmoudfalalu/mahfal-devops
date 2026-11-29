@@ -4,7 +4,7 @@
 
 MAHFAL DevOps is an early-stage Python CLI for independent developers and small teams managing Linux servers and web applications. It aims to make routine operational checks simple, transparent, and safe.
 
-## Current status — v0.11.0
+## Current status — v0.12.0
 
 Implemented MVP features:
 
@@ -22,8 +22,9 @@ Implemented MVP features:
 - **Backup** — create a timestamped compressed archive of a directory, with an optional SHA-256 checksum file.
 - **Backup verification** — read and validate a `.tar.gz` archive without extracting it; verify its SHA-256 sidecar when present, or require one.
 - **Docker diagnostics** — read the Docker client version and container names, images, and states using read-only Docker CLI commands.
+- **Docker Compose inventory** — list Compose projects and their reported status using `docker compose ls`; this does not start, stop, build, or modify containers.
 
-Monitoring currently runs when you invoke the command; it does not run continuously in the background and does not send alerts. TLS inspection requires outbound network access to the target host's TLS port (443 by default). Docker diagnostics require the Docker CLI and permission to access the Docker daemon. The project does **not** automatically change firewall rules, harden servers, deploy applications, or restore backups. The logs command requires systemd's journalctl and may show only entries the current user is permitted to read.
+Monitoring currently runs when you invoke the command; it does not run continuously in the background and does not send alerts. TLS inspection requires outbound network access to the target host's TLS port (443 by default). Docker and Compose diagnostics require the Docker CLI, the Compose plugin, and permission to access the Docker daemon. The project does **not** automatically change firewall rules, harden servers, deploy applications, or restore backups. The logs command requires systemd's journalctl and may show only entries the current user is permitted to read.
 
 ## Requirements
 
@@ -116,6 +117,12 @@ Example configuration:
 }
 ```
 
+List Docker Compose projects (read-only):
+
+```bash
+mahfal compose
+```
+
 Inspect Docker (read-only):
 
 ```bash
@@ -179,7 +186,8 @@ Please read [CONTRIBUTING.md](CONTRIBUTING.md) before submitting changes and [SE
 - [ ] Recurring schedules and alert integrations
 - [x] Backup archive and checksum verification (verification does not extract files)
 - [ ] Safe restore workflow
-- [ ] Docker Compose diagnostics and deeper resource metrics
+- [x] Read-only Docker Compose project inventory
+- [ ] Deeper container resource metrics
 - [ ] Deployment helpers with explicit confirmation
 - [ ] Security baseline checks and hardening guidance
 - [x] Optional local read-only web dashboard
