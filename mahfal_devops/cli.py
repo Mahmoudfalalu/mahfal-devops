@@ -156,6 +156,22 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"  Recommendation: {finding['recommendation']}")
             print(f"\nScope: {result['scope']}")
             return 0
+        elif args.command == "dnsscan":
+            result = dns_scan(args.hostname)
+        elif args.command == "traceroute":
+            result = traceroute_host(args.hostname, max_hops=args.max_hops, timeout=args.timeout)
+        elif args.command == "whois":
+            result = whois_lookup(args.query)
+        elif args.command == "ping":
+            result = ping_host(args.hostname, count=args.count, timeout=args.timeout)
+            print(json.dumps(result, indent=2))
+            return 0 if result["reachable"] else 1
+        elif args.command == "port-check":
+            result = port_check(args.hostname, args.port, timeout=args.timeout)
+            print(json.dumps(result, indent=2))
+            return 0 if result["open"] else 1
+        elif args.command == "reverse-dns":
+            result = reverse_dns(args.ip_address)
         elif args.command == "dns":
             result = dns_lookup(args.hostname)
         elif args.command == "health":
