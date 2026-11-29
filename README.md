@@ -206,7 +206,8 @@ Please read [CONTRIBUTING.md](CONTRIBUTING.md) before submitting changes and [SE
 - [x] Read-only Docker Compose project inventory
 - [x] One-time Docker container CPU, memory, network, block I/O, and process metrics
 - [x] Read-only VPS deployment preflight checklist
-- [ ] Guided deployment execution with explicit confirmation\n- [x] SSH connectivity check with strict host-key verification and read-only remote system information
+- [ ] Guided deployment execution with explicit confirmation
+- [x] SSH connectivity check with strict host-key verification and read-only remote system information
 - [ ] Security baseline checks and hardening guidance
 - [x] Optional local read-only web dashboard
 - [x] Read-only system journal log inspection
