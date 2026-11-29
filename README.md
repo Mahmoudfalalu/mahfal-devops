@@ -4,7 +4,7 @@
 
 MAHFAL DevOps is an early-stage Python CLI for independent developers and small teams managing Linux servers and web applications. It aims to make routine operational checks simple, transparent, and safe.
 
-## Current status — v0.17.0
+## Current status — v0.18.0
 
 Implemented MVP features:
 
@@ -22,7 +22,11 @@ Implemented MVP features:
 - **Multi-endpoint monitor** — run a one-time batch of HTTP checks from a JSON configuration; returns a non-zero exit code if any endpoint is unhealthy.
 - **JSON output** — emit monitor results as JSON for scripts and automation.
 - **Read-only Linux security snapshot** — inspect effective SSH settings, available firewall status, and listening socket entries when the relevant system tools are installed. This is a lightweight snapshot, not a full security audit or vulnerability scan.
-- **DNS lookup** — resolve a hostname and list unique IPv4/IPv6 addresses using the system resolver.
+- **DNS lookup and DNS record scan** — resolve A/AAAA addresses and query common A, AAAA, MX, NS, TXT, CAA, and SOA records with `dig`. The record scan is not subdomain brute forcing or a zone transfer.
+- **Network route tracing** — run a bounded traceroute/tracepath with a configurable hop limit.
+- **WHOIS lookup** — query public domain or IP registration data using the local whois client.
+- **Ping and TCP port check** — send up to four ICMP probes or test one explicitly selected TCP port; no port-range scanning.
+- **Reverse DNS** — look up the PTR hostname for one IPv4 or IPv6 address.
 - **TLS certificate inspection** — connect to an HTTPS host, verify its certificate using the system trust store, and report issuer, subject, TLS version, expiry, and remaining days. A configurable warning threshold determines the health result.
 - **Backup** — create a timestamped compressed archive of a directory, with an optional SHA-256 checksum file.
 - **Backup verification** — read and validate a `.tar.gz` archive without extracting it; verify its SHA-256 sidecar when present, or require one.
@@ -112,6 +116,33 @@ Check one website:
 
 ```bash
 mahfal health https://example.com
+```
+
+Scan common DNS records (requires `dig`; no brute-force enumeration):
+
+```bash
+mahfal dnsscan example.com
+```
+
+Trace the route to a host (requires `traceroute` or `tracepath`):
+
+```bash
+mahfal traceroute example.com
+mahfal traceroute example.com --max-hops 12 --timeout 1
+```
+
+Look up domain or IP registration data (requires the `whois` utility):
+
+```bash
+mahfal whois example.com
+```
+
+Check reachability and one TCP port:
+
+```bash
+mahfal ping example.com
+mahfal port-check example.com 443
+mahfal reverse-dns 1.1.1.1
 ```
 
 Resolve a hostname using the system DNS resolver:
@@ -207,6 +238,10 @@ python -m mahfal_devops verify ./backups/my-app-YYYYMMDDTHHMMSSZ.tar.gz --requir
 - The system, resources, disk, security, and Docker commands only read information; the security snapshot invokes read-only inspection commands and does not change SSH, firewall, or service settings; they do not modify system settings or containers.
 - Health and monitor commands make outbound HTTP(S) requests only to URLs in your command/configuration.
 - DNS lookup uses the device or server system resolver and does not send application requests.
+- DNS record scans query only common public DNS record types using `dig`; they do not brute-force subdomains or attempt zone transfers.
+- Traceroute and ping send bounded diagnostic network probes. Use them only on networks and systems you are authorized to test.
+- WHOIS sends the queried domain or IP to a registry or WHOIS service; do not submit confidential hostnames.
+- TCP port check connects to exactly one port selected by the operator; it does not scan port ranges.
 - TLS inspection opens a TLS connection to the hostname and port you specify; it does not send application data or bypass certificate verification.
 - Monitor configuration is local JSON; results are printed locally and are not uploaded.
 - Backup archives are written only to the output directory you specify (default: `./backups`).
@@ -229,7 +264,8 @@ Please read [CONTRIBUTING.md](CONTRIBUTING.md) before submitting changes and [SE
 - [x] One-time multi-endpoint HTTP monitoring
 - [x] JSON output for monitoring results
 - [x] HTTPS TLS certificate expiry inspection
-- [x] DNS hostname lookup
+- [x] DNS hostname lookup and common DNS record inspection
+- [x] Bounded traceroute, WHOIS, ping, single TCP port check, and reverse DNS
 - [x] Read-only Linux security snapshot
 - [x] Filesystem capacity thresholds
 - [x] Linux CPU, memory, and load snapshot
