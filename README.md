@@ -53,6 +53,13 @@ python -m pip install -e ".[dev]"
 
 ## Usage
 
+Show the installed MAHFAL DevOps version:
+
+\`\`\`bash
+mahfal --version
+\`\`\`
+
+
 Collect a one-time read-only resource snapshot from a Linux VPS (Python 3 is required on the VPS):
 
 ```bash
