@@ -10,7 +10,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 from .operations import (
-    compose_report, deployment_preflight, disk_report, dns_lookup,
+    compose_report, deployment_preflight, disk_report, dns_lookup, dns_scan, traceroute_host, whois_lookup, ping_host, port_check, reverse_dns,
     docker_report, docker_stats_report, health_check, journal_report,
     remote_monitor, resource_report, security_audit, ssh_check,
     system_report, verify_backup,
@@ -89,7 +89,7 @@ main{padding:30px clamp(18px,4vw,48px) 50px;max-width:1600px;width:100%;margin:a
  <section class="panel" id="runner">
   <div class="toolbar">
    <select id="task-action" class="search" aria-label="Choose task">
-    <option value="system">System report</option><option value="resources">CPU & memory</option><option value="disk">Disk capacity</option><option value="security">Security snapshot</option><option value="health">Website health check</option><option value="dns">DNS lookup</option><option value="tls">TLS certificate</option><option value="deploy-check">Deployment preflight</option><option value="verify">Verify backup</option><option value="logs">System journal logs</option><option value="docker">Docker diagnostics</option><option value="compose">Docker Compose inventory</option><option value="docker-stats">Docker statistics</option><option value="ssh-check">VPS SSH connection test</option><option value="remote-monitor">VPS remote monitoring</option>
+    <option value="system">System report</option><option value="resources">CPU & memory</option><option value="disk">Disk capacity</option><option value="security">Security snapshot</option><option value="health">Website health check</option><option value="dns">DNS lookup</option><option value="tls">TLS certificate</option><option value="deploy-check">Deployment preflight</option><option value="verify">Verify backup</option><option value="logs">System journal logs</option><option value="docker">Docker diagnostics</option><option value="compose">Docker Compose inventory</option><option value="docker-stats">Docker statistics</option><option value="ssh-check">VPS SSH connection test</option><option value="remote-monitor">VPS remote monitoring</option><option value="dnsscan">DNS record scan</option><option value="traceroute">Traceroute</option><option value="whois">WHOIS lookup</option><option value="ping">Ping</option><option value="port-check">Single TCP port check</option><option value="reverse-dns">Reverse DNS</option>
    </select>
    <input id="task-target" class="search" placeholder="URL, hostname, or local path" aria-label="Task target">
    <input id="task-user" class="search" placeholder="VPS SSH username" aria-label="VPS SSH username">
@@ -97,7 +97,7 @@ main{padding:30px clamp(18px,4vw,48px) 50px;max-width:1600px;width:100%;margin:a
    <input id="task-identity" class="search" placeholder="Optional key file path on this device" aria-label="SSH identity path">
    <button id="run-task" class="btn" type="button">▶ Run task</button>
   </div>
-  <p class="muted" style="font-size:11px;line-height:1.6">Only built-in allowlisted tasks can run. No arbitrary shell commands. VPS tasks use your existing OpenSSH configuration and local key path; keys are never uploaded or stored by the dashboard.</p>
+  <p class="muted" style="font-size:11px;line-height:1.6">Only built-in allowlisted tasks can run. No arbitrary shell commands. Network diagnostics are bounded and intended for systems you own or are authorized to assess. VPS tasks use your existing OpenSSH configuration and local key path; keys are never uploaded or stored by the dashboard.</p>
   <div id="task-status" class="status-row" aria-live="polite"><span>Ready</span><span class="status na">IDLE</span></div>
   <pre id="task-result" style="white-space:pre-wrap;overflow-wrap:anywhere;background:#091321;border:1px solid #1e3047;border-radius:10px;padding:14px;color:#b9d8ee;font-size:11px;max-height:360px;overflow:auto">Choose a task and press Run task.</pre>
  </section>
@@ -119,6 +119,12 @@ const featureData=[
  {name:'HTTP health check',category:'Network',icon:'↗',desc:'Check an HTTP(S) endpoint status and response time.',cmd:'mahfal health https://example.com',tag:'Network'},
  {name:'Multi-endpoint monitor',category:'Network',icon:'⌘',desc:'Run a one-time batch of URL checks from a JSON configuration.',cmd:'mahfal monitor examples/monitor.json',tag:'Network'},
  {name:'DNS lookup',category:'Network',icon:'⌗',desc:'Resolve hostnames and list IPv4 and IPv6 addresses.',cmd:'mahfal dns example.com',tag:'Network'},
+ {name:'DNS record scan',category:'Network',icon:'⌘',desc:'Query A, AAAA, MX, NS, TXT, CAA and SOA records. No brute force.',cmd:'mahfal dnsscan example.com',tag:'dig required'},
+ {name:'Traceroute',category:'Network',icon:'⇢',desc:'Show the network hops toward a host with bounded probes.',cmd:'mahfal traceroute example.com',tag:'Network'},
+ {name:'WHOIS lookup',category:'Network',icon:'ⓘ',desc:'Inspect public domain or IP registration information.',cmd:'mahfal whois example.com',tag:'whois required'},
+ {name:'Ping',category:'Network',icon:'◉',desc:'Send up to four ICMP echo requests to test reachability.',cmd:'mahfal ping example.com',tag:'Network'},
+ {name:'TCP port check',category:'Network',icon:'⇥',desc:'Check one specified TCP port; no port-range scanning.',cmd:'mahfal port-check example.com 443',tag:'Single port'},
+ {name:'Reverse DNS',category:'Network',icon:'↶',desc:'Look up the PTR hostname for one IPv4 or IPv6 address.',cmd:'mahfal reverse-dns 1.1.1.1',tag:'Network'},
  {name:'TLS inspector',category:'Network',icon:'♧',desc:'Inspect certificate identity, TLS version and expiry date.',cmd:'mahfal tls example.com',tag:'Network'},
  {name:'Security snapshot',category:'Security',icon:'⬡',desc:'Inspect effective SSH settings, firewall status and listening sockets.',cmd:'mahfal security',tag:'Linux'},
  {name:'Journal logs',category:'Security',icon:'≋',desc:'Read recent systemd journal entries and filter by service unit.',cmd:'mahfal logs --lines 100',tag:'systemd'},
@@ -173,7 +179,8 @@ async function load(){
 const taskHistory=[];
 function taskFields(){
  const action=$('task-action').value,target=$('task-target').value.trim(),args={action};
- if(['health','dns','tls'].includes(action))args.target=target;
+ if(['health','dns','dnsscan','traceroute','whois','ping','port-check','reverse-dns','tls'].includes(action))args.target=target;
+ if(action==='port-check')args.port=$('task-port').value?Number($('task-port').value):443;
  if(['deploy-check','verify'].includes(action))args.path=target;
  if(action==='disk')args.path=target||'/';
  if(action==='logs')args.lines=100;
@@ -232,7 +239,7 @@ def dashboard_snapshot() -> dict[str, Any]:
 def run_dashboard_task(payload: dict[str, Any]) -> dict[str, Any]:
     """Execute one approved diagnostic task; arbitrary commands are never accepted."""
     action = payload.get("action")
-    allowed = {"system", "resources", "disk", "security", "health", "dns", "tls",
+    allowed = {"system", "resources", "disk", "security", "health", "dns", "dnsscan", "traceroute", "whois", "ping", "port-check", "reverse-dns", "tls",
                "deploy-check", "verify", "logs", "docker", "compose", "docker-stats",
                "ssh-check", "remote-monitor"}
     if not isinstance(action, str) or action not in allowed:
@@ -253,6 +260,16 @@ def run_dashboard_task(payload: dict[str, Any]) -> dict[str, Any]:
     elif action == "security": result = security_audit()
     elif action == "health": result = health_check(required_text("target"))
     elif action == "dns": result = dns_lookup(required_text("target"))
+    elif action == "dnsscan": result = dns_scan(required_text("target"))
+    elif action == "traceroute": result = traceroute_host(required_text("target"))
+    elif action == "whois": result = whois_lookup(required_text("target"))
+    elif action == "ping": result = ping_host(required_text("target"))
+    elif action == "port-check":
+        port = payload.get("port")
+        if not isinstance(port, int) or isinstance(port, bool) or not 1 <= port <= 65535:
+            raise ValueError("TCP port must be between 1 and 65535.")
+        result = port_check(required_text("target"), port)
+    elif action == "reverse-dns": result = reverse_dns(required_text("target"))
     elif action == "tls": result = tls_check(required_text("target"))
     elif action == "deploy-check": result = deployment_preflight(required_text("path"))
     elif action == "verify": result = verify_backup(required_text("path"))
