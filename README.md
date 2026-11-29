@@ -40,7 +40,8 @@ Monitoring currently runs when you invoke the command; it does not run continuou
 ## Requirements
 
 - Python 3.10+
-- No third-party runtime dependencies
+- No third-party Python runtime dependencies
+- Optional system utilities for expanded network diagnostics: `dig` (DNS record scan), `traceroute` or `tracepath` (route tracing), `whois` (registration lookup), and `ping` (ICMP reachability). The core CLI and other features do not require these utilities.
 
 ## Install
 
