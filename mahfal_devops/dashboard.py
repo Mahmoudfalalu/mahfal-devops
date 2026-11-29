@@ -9,7 +9,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 from urllib.parse import urlparse
 
-from .operations import disk_report, resource_report, security_audit, system_report
+from .operations import (
+    compose_report, deployment_preflight, disk_report, dns_lookup,
+    docker_report, docker_stats_report, health_check, journal_report,
+    remote_monitor, resource_report, security_audit, ssh_check,
+    system_report, verify_backup,
+)
+from .tls import tls_check
 
 
 PAGE = """<!doctype html>
@@ -50,6 +56,7 @@ main{padding:30px clamp(18px,4vw,48px) 50px;max-width:1600px;width:100%;margin:a
   <a class="active" href="#overview"><i>◈</i> Overview</a>
   <a href="#telemetry"><i>⌁</i> Live telemetry</a>
   <a href="#features"><i>▦</i> Feature center</a>
+  <a href="#task-runner"><i>▶</i> Task runner</a>
   <a href="#security"><i>⬡</i> Security checks</a>
  </nav>
  <div class="nav-label">PROJECT</div>
@@ -77,6 +84,26 @@ main{padding:30px clamp(18px,4vw,48px) 50px;max-width:1600px;width:100%;margin:a
   <article class="panel"><h3>Security check summary</h3><div id="security-summary"><div class="muted">Loading checks…</div></div></article>
   <article class="panel"><h3>Environment details</h3><div id="environment"><div class="muted">Loading environment…</div></div></article>
  </section>
+
+ <div class="section-head" id="task-runner"><div><h2>Task runner</h2><p>Run approved local diagnostics or read-only checks against a VPS over SSH.</p></div></div>
+ <section class="panel" id="runner">
+  <div class="toolbar">
+   <select id="task-action" class="search" aria-label="Choose task">
+    <option value="system">System report</option><option value="resources">CPU & memory</option><option value="disk">Disk capacity</option><option value="security">Security snapshot</option><option value="health">Website health check</option><option value="dns">DNS lookup</option><option value="tls">TLS certificate</option><option value="deploy-check">Deployment preflight</option><option value="verify">Verify backup</option><option value="logs">System journal logs</option><option value="docker">Docker diagnostics</option><option value="compose">Docker Compose inventory</option><option value="docker-stats">Docker statistics</option><option value="ssh-check">VPS SSH connection test</option><option value="remote-monitor">VPS remote monitoring</option>
+   </select>
+   <input id="task-target" class="search" placeholder="URL, hostname, or local path" aria-label="Task target">
+   <input id="task-user" class="search" placeholder="VPS SSH username" aria-label="VPS SSH username">
+   <input id="task-port" class="search" type="number" min="1" max="65535" placeholder="SSH port (22)" aria-label="SSH port">
+   <input id="task-identity" class="search" placeholder="Optional key file path on this device" aria-label="SSH identity path">
+   <button id="run-task" class="btn" type="button">▶ Run task</button>
+  </div>
+  <p class="muted" style="font-size:11px;line-height:1.6">Only built-in allowlisted tasks can run. No arbitrary shell commands. VPS tasks use your existing OpenSSH configuration and local key path; keys are never uploaded or stored by the dashboard.</p>
+  <div id="task-status" class="status-row" aria-live="polite"><span>Ready</span><span class="status na">IDLE</span></div>
+  <pre id="task-result" style="white-space:pre-wrap;overflow-wrap:anywhere;background:#091321;border:1px solid #1e3047;border-radius:10px;padding:14px;color:#b9d8ee;font-size:11px;max-height:360px;overflow:auto">Choose a task and press Run task.</pre>
+ </section>
+ <div class="section-head"><div><h2>Recent task history</h2><p>Stored in this browser tab only; cleared when the page is closed.</p></div></div>
+ <section class="panel" id="task-history"><div class="muted">No tasks run yet.</div></section>
+
  <div class="section-head" id="features"><div><h2>Feature center</h2><p>Implemented commands available in this release. Some require Linux, OpenSSH, Docker, or a reachable network.</p></div></div>
  <div class="toolbar"><input class="search" id="search" type="search" placeholder="Search features or commands…" aria-label="Search features"><div class="filters" id="filters"></div></div>
  <section class="features" id="feature-list" style="margin-top:14px"></section>
@@ -142,6 +169,32 @@ async function load(){
   $('updated').textContent='Updated '+new Date(d.generated_at).toLocaleTimeString();
  }catch(e){$('updated').textContent='Unable to load · '+String(e);$('security-summary').textContent='Status API unavailable.'}
 }
+
+const taskHistory=[];
+function taskFields(){
+ const action=$('task-action').value,target=$('task-target').value.trim(),args={action};
+ if(['health','dns','tls'].includes(action))args.target=target;
+ if(['deploy-check','verify'].includes(action))args.path=target;
+ if(action==='disk')args.path=target||'/';
+ if(action==='logs')args.lines=100;
+ if(['ssh-check','remote-monitor'].includes(action)){args.host=target;args.username=$('task-user').value.trim();args.port=$('task-port').value?Number($('task-port').value):22;args.identity_file=$('task-identity').value.trim()||null}
+ return args;
+}
+function showTaskResult(data){$('task-result').textContent=JSON.stringify(data,null,2)}
+function renderTaskHistory(){
+ const box=$('task-history');box.replaceChildren();
+ if(!taskHistory.length){const p=document.createElement('div');p.className='muted';p.textContent='No tasks run yet.';box.append(p);return}
+ for(const item of taskHistory.slice().reverse()){const line=document.createElement('div');line.className='status-row';const label=document.createElement('span');label.textContent=item.action+' · '+item.time;const status=document.createElement('span');status.className='status '+(item.ok?'ok':'error');status.textContent=item.ok?'SUCCESS':'FAILED';line.append(label,status);box.append(line)}
+}
+async function runTask(){
+ const button=$('run-task');button.disabled=true;button.textContent='Running…';$('task-status').replaceChildren(row('Task running','IN PROGRESS','warn'));showTaskResult({status:'running'});
+ const args=taskFields();
+ try{const response=await fetch('/api/tasks',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(args)});const data=await response.json();if(!response.ok)throw new Error(data.error||('HTTP '+response.status));showTaskResult(data);$('task-status').replaceChildren(row('Task completed','SUCCESS','ok'));taskHistory.push({action:args.action,time:new Date().toLocaleTimeString(),ok:true})}
+ catch(e){const error=String(e);showTaskResult({error});$('task-status').replaceChildren(row('Task failed',error,'error'));taskHistory.push({action:args.action,time:new Date().toLocaleTimeString(),ok:false})}
+ finally{button.disabled=false;button.textContent='▶ Run task';renderTaskHistory()}
+}
+$('run-task').addEventListener('click',runTask);
+
 renderFilters();renderFeatures();$('search').addEventListener('input',renderFeatures);$('refresh').addEventListener('click',load);load();setInterval(load,15000);
 </script>
 </body>
@@ -175,6 +228,50 @@ def dashboard_snapshot() -> dict[str, Any]:
     return result
 
 
+
+def run_dashboard_task(payload: dict[str, Any]) -> dict[str, Any]:
+    """Execute one approved diagnostic task; arbitrary commands are never accepted."""
+    action = payload.get("action")
+    allowed = {"system", "resources", "disk", "security", "health", "dns", "tls",
+               "deploy-check", "verify", "logs", "docker", "compose", "docker-stats",
+               "ssh-check", "remote-monitor"}
+    if not isinstance(action, str) or action not in allowed:
+        raise ValueError("Unsupported task. Choose one of the built-in task types.")
+
+    def required_text(key: str) -> str:
+        value = payload.get(key)
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f"{key} is required.")
+        return value.strip()
+
+    if action == "system": result = system_report()
+    elif action == "resources": result = resource_report(1.0)
+    elif action == "disk":
+        path = payload.get("path", "/")
+        if not isinstance(path, str) or not path.strip(): raise ValueError("Disk path must be a non-empty string.")
+        result = disk_report(path.strip())
+    elif action == "security": result = security_audit()
+    elif action == "health": result = health_check(required_text("target"))
+    elif action == "dns": result = dns_lookup(required_text("target"))
+    elif action == "tls": result = tls_check(required_text("target"))
+    elif action == "deploy-check": result = deployment_preflight(required_text("path"))
+    elif action == "verify": result = verify_backup(required_text("path"))
+    elif action == "logs":
+        lines = payload.get("lines", 100)
+        if not isinstance(lines, int) or isinstance(lines, bool) or not 1 <= lines <= 5000: raise ValueError("Log lines must be between 1 and 5000.")
+        result = journal_report(lines)
+    elif action == "docker": result = docker_report()
+    elif action == "compose": result = compose_report()
+    elif action == "docker-stats": result = docker_stats_report()
+    else:
+        host, username = required_text("host"), required_text("username")
+        port = payload.get("port", 22)
+        if not isinstance(port, int) or isinstance(port, bool) or not 1 <= port <= 65535: raise ValueError("SSH port must be between 1 and 65535.")
+        identity = payload.get("identity_file")
+        if identity is not None and (not isinstance(identity, str) or len(identity) > 1024): raise ValueError("SSH identity path must be a string no longer than 1024 characters.")
+        result = ssh_check(host, username, port=port, identity_file=identity) if action == "ssh-check" else remote_monitor(host, username, port=port, identity_file=identity)
+    return result if isinstance(result, dict) else {"output": result}
+
 def create_dashboard_server(host: str = "127.0.0.1", port: int = 8765) -> ThreadingHTTPServer:
     """Create a dashboard HTTP server. It performs no state-changing actions."""
     if not host.strip():
@@ -196,6 +293,34 @@ def create_dashboard_server(host: str = "127.0.0.1", port: int = 8765) -> Thread
                 return
             self.send_response(200)
             self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            self.wfile.write(body)
+
+
+        def do_POST(self) -> None:
+            if urlparse(self.path).path != "/api/tasks":
+                self.send_error(404, "Not found")
+                return
+            if self.server.server_address[0] not in {"127.0.0.1", "localhost", "::1"}:
+                self._json_response(403, {"error": "Task execution is disabled unless the dashboard is bound to localhost."})
+                return
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if length < 1 or length > 16384: raise ValueError("Request body must be between 1 and 16384 bytes.")
+                payload = json.loads(self.rfile.read(length).decode("utf-8"))
+                if not isinstance(payload, dict): raise ValueError("Task request must be a JSON object.")
+                result = run_dashboard_task(payload)
+                self._json_response(200, {"ok": True, "action": payload.get("action"), "result": result})
+            except (ValueError, OSError, KeyError, json.JSONDecodeError) as exc:
+                self._json_response(400, {"ok": False, "error": str(exc)})
+
+        def _json_response(self, status: int, data: dict[str, Any]) -> None:
+            body = json.dumps(data, default=str).encode("utf-8")
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
