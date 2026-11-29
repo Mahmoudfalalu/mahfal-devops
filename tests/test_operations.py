@@ -189,6 +189,38 @@ class OperationsTests(unittest.TestCase):
         self.assertEqual(report["project_count"], 0)
 
 
+
+    @patch("mahfal_devops.operations.subprocess.run")
+    def test_docker_stats_report_parses_container_metrics(self, run):
+        from mahfal_devops.operations import docker_stats_report
+        run.return_value = Mock(stdout='{"Name":"web","CPUPerc":"2.50%","MemUsage":"20MiB / 1GiB","MemPerc":"1.95%","NetIO":"1kB / 2kB","BlockIO":"3kB / 4kB","PIDs":"5"}\\n')
+        report = docker_stats_report()
+        self.assertEqual(report["container_count"], 1)
+        self.assertEqual(report["containers"][0]["name"], "web")
+        self.assertEqual(report["containers"][0]["cpu_percent"], "2.50%")
+        self.assertEqual(run.call_args.args[0][:3], ["docker", "stats", "--no-stream"])
+
+    @patch("mahfal_devops.operations.subprocess.run", side_effect=FileNotFoundError)
+    def test_docker_stats_report_explains_missing_cli(self, run):
+        from mahfal_devops.operations import docker_stats_report
+        with self.assertRaisesRegex(ValueError, "Docker CLI was not found"):
+            docker_stats_report()
+
+    @patch("mahfal_devops.operations.subprocess.run")
+    def test_docker_stats_report_handles_no_running_containers(self, run):
+        from mahfal_devops.operations import docker_stats_report
+        run.return_value = Mock(stdout="")
+        report = docker_stats_report()
+        self.assertEqual(report["container_count"], 0)
+        self.assertEqual(report["containers"], [])
+
+    @patch("mahfal_devops.operations.subprocess.run")
+    def test_docker_stats_report_rejects_malformed_json(self, run):
+        from mahfal_devops.operations import docker_stats_report
+        run.return_value = Mock(stdout="not-json\\n")
+        with self.assertRaisesRegex(ValueError, "malformed JSON"):
+            docker_stats_report()
+
 if __name__ == "__main__":
     unittest.main()
 
