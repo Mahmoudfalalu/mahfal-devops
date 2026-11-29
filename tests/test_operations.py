@@ -150,3 +150,22 @@ class OperationsTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    @patch("mahfal_devops.operations.subprocess.run")
+    def test_journal_report_returns_recent_entries(self, run):
+        from mahfal_devops.operations import journal_report
+        run.return_value = Mock(stdout="2026-11-29T00:00:00 host sshd[1]: started\n")
+        result = journal_report(10, unit="ssh.service")
+        self.assertEqual(result["returned_lines"], 1)
+        self.assertEqual(result["unit"], "ssh.service")
+        self.assertIn("ssh.service", run.call_args.args[0])
+
+    def test_journal_report_rejects_invalid_line_count(self):
+        from mahfal_devops.operations import journal_report
+        with self.assertRaisesRegex(ValueError, "between 1 and 5000"):
+            journal_report(0)
+
+    def test_journal_report_rejects_unsafe_unit_filter(self):
+        from mahfal_devops.operations import journal_report
+        with self.assertRaisesRegex(ValueError, "unit name"):
+            journal_report(10, unit="--all")
