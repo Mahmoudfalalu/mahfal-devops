@@ -474,3 +474,41 @@ def journal_report(lines: int = 50, unit: str | None = None) -> dict[str, object
         "returned_lines": len(entries),
         "entries": entries,
     }
+
+
+
+def compose_report() -> dict[str, object]:
+    """List Docker Compose projects using read-only Docker CLI commands."""
+    command = ["docker", "compose", "ls", "--all", "--format", "json"]
+    try:
+        result = subprocess.run(
+            command, check=True, capture_output=True, text=True, timeout=20,
+        )
+    except FileNotFoundError as exc:
+        raise ValueError("Docker CLI was not found. Install Docker with the Compose plugin.") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise ValueError("Docker Compose listing timed out.") from exc
+    except subprocess.CalledProcessError as exc:
+        detail = (exc.stderr or exc.stdout or "Docker Compose command failed").strip()
+        raise ValueError(f"Could not list Docker Compose projects: {detail}") from exc
+
+    output = result.stdout.strip()
+    if not output:
+        projects = []
+    else:
+        try:
+            parsed = json.loads(output)
+            projects = parsed if isinstance(parsed, list) else [parsed]
+        except json.JSONDecodeError:
+            projects = []
+            for line in output.splitlines():
+                try:
+                    item = json.loads(line)
+                except json.JSONDecodeError as exc:
+                    raise ValueError("Docker Compose returned output that was not valid JSON.") from exc
+                projects.append(item)
+    return {
+        "source": "Docker Compose",
+        "project_count": len(projects),
+        "projects": projects,
+    }
