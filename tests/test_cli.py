@@ -67,5 +67,15 @@ class CliDispatchTests(unittest.TestCase):
         self.assertEqual(main(["docker-stats"]), 0)
         report.assert_called_once_with()
 
+    def test_deploy_check_command_is_registered(self):
+        args = build_parser().parse_args(["deploy-check", "./app", "--json"])
+        self.assertEqual(args.command, "deploy-check")
+        self.assertEqual(args.project, "./app")
+        self.assertTrue(args.json_output)
+
+    @patch("mahfal_devops.cli.deployment_preflight", return_value={"project_path": "./app", "detected_stacks": ["Python"], "files_detected": [], "findings": [], "scope": "read-only"})
+    def test_deploy_check_command_dispatches_json(self, inspect_project):
+        self.assertEqual(main(["deploy-check", "./app", "--json"]), 0)
+        inspect_project.assert_called_once_with("./app")
 if __name__ == "__main__":
     unittest.main()
