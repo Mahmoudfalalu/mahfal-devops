@@ -12,7 +12,8 @@ Implemented MVP features:
 
 - **SSH connection check** — use the local OpenSSH client in batch mode to test a VPS connection and read its OS/kernel string with a fixed `uname -a` command. Strict host-key verification remains enabled; no password prompts, key uploads, or remote configuration changes.
 
-- **Local web dashboard** — serve a responsive, dependency-free dashboard for read-only system, CPU/RAM, disk, and security snapshots. It binds to `127.0.0.1` by default and refreshes every five seconds.
+- **GUI task runner** — run allowlisted local diagnostics and read-only VPS checks from the browser, view structured results, and review a browser-tab task history. Arbitrary shell commands are not accepted; task execution is enabled only when the dashboard binds to localhost.
+- **Local web dashboard** — serve a responsive, dependency-free control center for feature discovery, local CPU/RAM/disk/security snapshots, and approved task execution. It binds to `127.0.0.1` by default and refreshes telemetry every 15 seconds.
 - **System journal logs** — read recent systemd journal entries, optionally filtered by a unit; this is read-only and requires journalctl access.
 - **Linux resource snapshot** — sample CPU utilization and report memory usage/availability and 1/5/15-minute load averages using Linux procfs. This is an on-demand snapshot, not continuous monitoring.
 - **Disk capacity check** — report filesystem total, used, and free bytes plus configurable warning/critical usage thresholds. This is a point-in-time check of one existing directory.
