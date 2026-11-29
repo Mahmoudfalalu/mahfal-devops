@@ -61,7 +61,7 @@ main{padding:30px clamp(18px,4vw,48px) 50px;max-width:1600px;width:100%;margin:a
  </nav>
  <div class="nav-label">PROJECT</div>
  <nav class="nav"><a href="https://github.com/Mahmoudfalalu/mahfal-devops" target="_blank" rel="noreferrer"><i>⌘</i> GitHub repository ↗</a></nav>
- <div class="aside-foot">MAHFAL DevOps · v0.17.0<br>Local read-only control center<br>Built for developers and operators.</div>
+ <div class="aside-foot">MAHFAL DevOps · v0.18.0<br>Local read-only control center<br>Built for developers and operators.</div>
 </aside>
 <main>
  <header class="topbar" id="overview">
@@ -69,7 +69,7 @@ main{padding:30px clamp(18px,4vw,48px) 50px;max-width:1600px;width:100%;margin:a
   <div class="top-actions"><span class="pill"><span class="live-dot"></span>Local dashboard</span><button class="btn" id="refresh" type="button">↻ &nbsp; Refresh data</button></div>
  </header>
  <section class="hero">
-  <div><div class="eyebrow">MAHFAL DEVOPS · RELEASE 0.17.0</div><h2>One workspace. Your infrastructure at a glance.</h2><p>Explore your toolkit, review local machine health, and inspect security findings from one clean control center. Metrics refresh automatically every 15 seconds.</p></div>
+  <div><div class="eyebrow">MAHFAL DEVOPS · RELEASE 0.18.0</div><h2>One workspace. Your infrastructure at a glance.</h2><p>Explore your toolkit, review local machine health, and inspect security findings from one clean control center. Metrics refresh automatically every 15 seconds.</p></div>
   <div class="hero-tag">● READ-ONLY MODE</div>
  </section>
  <div class="section-head" id="telemetry"><div><h2>System telemetry</h2><p>Live snapshot from the machine running this dashboard.</p></div><span class="muted" id="updated" aria-live="polite">Connecting…</span></div>
