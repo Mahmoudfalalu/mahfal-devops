@@ -290,3 +290,47 @@ class SshCheckTests(unittest.TestCase):
             ssh_check("example.com", "ubuntu", port=0)
         with self.assertRaisesRegex(ValueError, "timeout"):
             ssh_check("example.com", "ubuntu", timeout=0)
+
+
+
+class RemoteMonitorTests(unittest.TestCase):
+    @patch("mahfal_devops.operations.subprocess.run")
+    def test_remote_monitor_parses_metrics_and_uses_strict_ssh(self, run):
+        from mahfal_devops.operations import remote_monitor
+        payload = {
+            "cpu_percent": 12.5, "cpu_count": 2,
+            "memory_total_bytes": 1000, "memory_available_bytes": 250,
+            "memory_used_percent": 75.0, "disk_total_bytes": 2000,
+            "disk_used_bytes": 1000, "disk_free_bytes": 1000,
+            "disk_used_percent": 50.0, "load_average": [0.1, 0.2, 0.3],
+            "uptime_seconds": 12345,
+        }
+        run.return_value = Mock(stdout=json.dumps(payload))
+        report = remote_monitor("192.0.2.10", "ubuntu", port=2222)
+        self.assertTrue(report["connected"])
+        self.assertEqual(report["cpu_percent"], 12.5)
+        command = run.call_args.args[0]
+        self.assertIn("StrictHostKeyChecking=yes", command)
+        self.assertIn("BatchMode=yes", command)
+        self.assertEqual(command[-2], "ubuntu@192.0.2.10")
+        self.assertIn("python3 -c", command[-1])
+
+    @patch("mahfal_devops.operations.subprocess.run")
+    def test_remote_monitor_rejects_invalid_json(self, run):
+        from mahfal_devops.operations import remote_monitor
+        run.return_value = Mock(stdout="not-json")
+        with self.assertRaisesRegex(ValueError, "invalid JSON"):
+            remote_monitor("192.0.2.10", "ubuntu")
+
+    def test_remote_monitor_validates_host_and_port(self):
+        from mahfal_devops.operations import remote_monitor
+        with self.assertRaisesRegex(ValueError, "Host must"):
+            remote_monitor("-bad", "ubuntu")
+        with self.assertRaisesRegex(ValueError, "port"):
+            remote_monitor("example.com", "ubuntu", port=70000)
+
+    @patch("mahfal_devops.operations.subprocess.run", side_effect=FileNotFoundError)
+    def test_remote_monitor_handles_missing_ssh(self, run):
+        from mahfal_devops.operations import remote_monitor
+        with self.assertRaisesRegex(ValueError, "OpenSSH client was not found"):
+            remote_monitor("example.com", "ubuntu")
