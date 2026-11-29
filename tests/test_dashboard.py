@@ -5,7 +5,7 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import urlopen
 
-from mahfal_devops.dashboard import create_dashboard_server, dashboard_snapshot
+from mahfal_devops.dashboard import create_dashboard_server, dashboard_snapshot, run_dashboard_task
 
 
 class DashboardTests(unittest.TestCase):
@@ -35,6 +35,52 @@ class DashboardTests(unittest.TestCase):
                 with self.assertRaises(HTTPError) as error:
                     urlopen(base + "/missing", timeout=2)
                 self.assertEqual(error.exception.code, 404)
+            finally:
+                server.shutdown()
+                server.server_close()
+                thread.join(timeout=2)
+
+
+    def test_task_runner_executes_allowlisted_system_report(self):
+        with patch("mahfal_devops.dashboard.system_report", return_value={"Python": "3.x"}):
+            result = run_dashboard_task({"action": "system"})
+        self.assertEqual(result, {"Python": "3.x"})
+
+    def test_task_runner_rejects_arbitrary_actions(self):
+        with self.assertRaisesRegex(ValueError, "Unsupported task"):
+            run_dashboard_task({"action": "shell", "command": "whoami"})
+
+    def test_task_runner_validates_required_vps_fields(self):
+        with self.assertRaisesRegex(ValueError, "host is required"):
+            run_dashboard_task({"action": "remote-monitor", "username": "deploy"})
+
+    def test_task_api_accepts_allowlisted_task_and_rejects_unknown_action(self):
+        with patch("mahfal_devops.dashboard.dashboard_snapshot", return_value={"ok": True}), \\
+             patch("mahfal_devops.dashboard.system_report", return_value={"Python": "3.x"}):
+            server = create_dashboard_server(port=0)
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                base = f"http://127.0.0.1:{server.server_port}"
+                request = __import__("urllib.request", fromlist=["Request"]).Request(
+                    base + "/api/tasks",
+                    data=json.dumps({"action": "system"}).encode(),
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with urlopen(request, timeout=2) as response:
+                    data = json.loads(response.read())
+                    self.assertTrue(data["ok"])
+                    self.assertEqual(data["result"], {"Python": "3.x"})
+                bad_request = __import__("urllib.request", fromlist=["Request"]).Request(
+                    base + "/api/tasks",
+                    data=json.dumps({"action": "shell", "command": "id"}).encode(),
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with self.assertRaises(HTTPError) as error:
+                    urlopen(bad_request, timeout=2)
+                self.assertEqual(error.exception.code, 400)
             finally:
                 server.shutdown()
                 server.server_close()
