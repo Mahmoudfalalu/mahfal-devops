@@ -56,7 +56,7 @@ class OperationsTests(unittest.TestCase):
         self.assertEqual(len(report["findings"]), 3)
 
     def test_parse_proc_meminfo_uses_memavailable(self):
-        parsed = _parse_proc_meminfo("MemTotal: 1000 kB\\nMemAvailable: 250 kB\\n")
+        parsed = _parse_proc_meminfo("MemTotal: 1000 kB\nMemAvailable: 250 kB\n")
         self.assertEqual(parsed, {"total_bytes": 1024000, "available_bytes": 256000})
 
     def test_cpu_usage_percent_from_snapshots(self):
